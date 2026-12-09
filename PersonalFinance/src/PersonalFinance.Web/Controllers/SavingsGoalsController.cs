@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
@@ -305,15 +304,6 @@ public class SavingsGoalsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    /// <summary>The Account's Reporting Currency; US dollars when the request carries no Account id.</summary>
-    private async Task<string> ReportingCurrencyAsync(CancellationToken cancellationToken)
-    {
-        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return userId is null
-            ? SupportedCurrencies.DefaultCode
-            : await _preferences.GetReportingCurrencyAsync(userId, cancellationToken);
-    }
-
     private string? FirstModelError() =>
         ModelState.IsValid
             ? null
@@ -337,7 +327,7 @@ public class SavingsGoalsController : Controller
             string? reportingCurrency = goals.FirstOrDefault()?.ReportingCurrency;
             ViewData["ReportingCurrency"] = SupportedCurrencies.IsSupported(reportingCurrency)
                 ? reportingCurrency
-                : await ReportingCurrencyAsync(cancellationToken);
+                : await _preferences.GetReportingCurrencyForAsync(User, cancellationToken);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {

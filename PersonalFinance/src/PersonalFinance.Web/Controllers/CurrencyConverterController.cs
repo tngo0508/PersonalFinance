@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using PersonalFinance.Shared.Constants;
@@ -44,10 +43,7 @@ public class CurrencyConverterController : Controller
     public async Task<IActionResult> Index(decimal? amount, string? from, string? to, DateOnly? date,
         CancellationToken cancellationToken = default)
     {
-        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        string reporting = userId is null
-            ? SupportedCurrencies.DefaultCode
-            : await _preferences.GetReportingCurrencyAsync(userId, cancellationToken);
+        string reporting = await _preferences.GetReportingCurrencyForAsync(User, cancellationToken);
         bool submitted = amount is not null || from is not null || to is not null || date is not null
                          || !ModelState.IsValid;
         var model = new CurrencyConverterViewModel
@@ -109,8 +105,7 @@ public class CurrencyConverterController : Controller
             return BadRequest(Errors(FieldMessages(ex)));
         }
         // The page aborts a quote in flight whenever the inputs change: that cancellation propagates, it is not a failure.
-        catch (Exception ex) when (ex is (ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))
         {
             _logger.LogWarning(ex, "Currency conversion quote failed.");
             return StatusCode(StatusCodes.Status502BadGateway, new CurrencyConverterErrorsViewModel

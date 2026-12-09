@@ -313,6 +313,11 @@ Keep controllers thin and consistent with the application's existing conventions
 - **Call Refit APIs directly** — The Web layer does NOT use CQRS. Controllers call Refit API clients (e.g., `INetWorthApi`) to communicate with the ApiService.
 - Keep Web controllers thin — they handle HTTP concerns, call APIs, prepare view models, and return views.
 - Never inject ApiService services directly into Web controllers.
+- A view action that handles a failed ApiService call itself catches it with
+  `catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))` (`Web/Infrastructure/ApiCallFailure.cs`):
+  true for an error status, an unreachable ApiService or a timeout, and false once the browser has gone away.
+- Read the signed-in Account's Reporting Currency with `_preferences.GetReportingCurrencyForAsync(User, cancellationToken)`
+  (`Web/Services/UserPreferenceExtensions.cs`), not by reading the id claim in the controller.
 
 #### Input Validation
 

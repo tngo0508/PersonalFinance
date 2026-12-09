@@ -96,7 +96,7 @@ public class BudgetTrackerController : Controller
     {
         if (request == null || !ModelState.IsValid)
         {
-            return BadRequest(new { error = _localizer["BudgetTracker.Message.InvalidInitializeMonth"].Value });
+            return InvalidRequest(_localizer["BudgetTracker.Message.InvalidInitializeMonth"]);
         }
 
         MonthlyBudgetSheetDto sheet = await _budgetTrackerApi.InitializeMonthAsync(request, cancellationToken);
@@ -117,7 +117,7 @@ public class BudgetTrackerController : Controller
     {
         if (request == null || !ModelState.IsValid)
         {
-            return BadRequest(new { error = _localizer["BudgetTracker.Message.InvalidPlanned"].Value });
+            return InvalidRequest(_localizer["BudgetTracker.Message.InvalidPlanned"]);
         }
 
         MonthlyBudgetSheetDto sheet = await _budgetTrackerApi.SetPlannedAsync(year, month, categoryId, request, cancellationToken);
@@ -138,7 +138,7 @@ public class BudgetTrackerController : Controller
     {
         if (request == null || !ModelState.IsValid)
         {
-            return BadRequest(new { error = _localizer["BudgetTracker.Message.InvalidActualOverride"].Value });
+            return InvalidRequest(_localizer["BudgetTracker.Message.InvalidActualOverride"]);
         }
 
         MonthlyBudgetSheetDto sheet = await _budgetTrackerApi.SetActualOverrideAsync(year, month, categoryId, request,
@@ -169,7 +169,7 @@ public class BudgetTrackerController : Controller
     {
         if (request == null || !ModelState.IsValid)
         {
-            return BadRequest(new { error = _localizer["BudgetTracker.Message.InvalidCategory"].Value });
+            return InvalidRequest(_localizer["BudgetTracker.Message.InvalidCategory"]);
         }
 
         BudgetCategoryDto category = await _budgetTrackerApi.CreateCategoryAsync(request, cancellationToken);
@@ -188,7 +188,7 @@ public class BudgetTrackerController : Controller
     {
         if (request == null || !ModelState.IsValid)
         {
-            return BadRequest(new { error = _localizer["BudgetTracker.Message.InvalidCategoryUpdate"].Value });
+            return InvalidRequest(_localizer["BudgetTracker.Message.InvalidCategoryUpdate"]);
         }
 
         BudgetCategoryDto category = await _budgetTrackerApi.UpdateCategoryAsync(id, request, cancellationToken);
@@ -219,7 +219,7 @@ public class BudgetTrackerController : Controller
     {
         if (request == null || !ModelState.IsValid)
         {
-            return BadRequest(new { error = _localizer["BudgetTracker.Message.InvalidTransaction"].Value });
+            return InvalidRequest(_localizer["BudgetTracker.Message.InvalidTransaction"]);
         }
 
         BudgetTransactionDto transaction = await _budgetTrackerApi.CreateTransactionAsync(request, cancellationToken);
@@ -238,7 +238,7 @@ public class BudgetTrackerController : Controller
     {
         if (request == null || !ModelState.IsValid)
         {
-            return BadRequest(new { error = _localizer["BudgetTracker.Message.InvalidTransactionUpdate"].Value });
+            return InvalidRequest(_localizer["BudgetTracker.Message.InvalidTransactionUpdate"]);
         }
 
         BudgetTransactionDto transaction = await _budgetTrackerApi.UpdateTransactionAsync(id, request, cancellationToken);
@@ -279,10 +279,19 @@ public class BudgetTrackerController : Controller
     {
         if (request == null || !ModelState.IsValid)
         {
-            return BadRequest(new { error = _localizer["BudgetTracker.Message.InvalidDataSource"].Value });
+            return InvalidRequest(_localizer["BudgetTracker.Message.InvalidDataSource"]);
         }
 
         BudgetDataSourceDto updated = await _budgetTrackerApi.SetDataSourceAsync(request, cancellationToken);
         return Json(updated);
+    }
+
+    /// <summary>
+    /// The 400 response for a request body that is missing or fails model validation: <c>{ "error": "..." }</c>,
+    /// the shape budget-tracker.js shows to the user.
+    /// </summary>
+    private BadRequestObjectResult InvalidRequest(LocalizedString message)
+    {
+        return BadRequest(new { error = message.Value });
     }
 }

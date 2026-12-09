@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Three `Shared/DTOs` folders now carry their Feature's name, as ADR 0007 asks: `SpreadsheetAnalysis` became `Analysis`, and `AccountDeletion` and `DataExport` merged into `AccountLifecycle`. Only the namespaces changed (`PersonalFinance.Shared.DTOs.Analysis`, `PersonalFinance.Shared.DTOs.AccountLifecycle`).
   - The last `#region` is gone, and the "failed but not cancelled" catch filters in `LearningController` and `CurrencyConverterController` are parenthesised like the other controllers'.
   - Stale comments corrected: Budget Planner amounts are no longer described as dollars, and the category colour fallback is no longer called deterministic.
+  - Web controllers repeat themselves less: the "ApiService call failed and the browser is still there" test that `AdminController`, `LearningController`, `FeedbackController` and `CurrencyConverterController` wrote out 19 times is one documented helper, `ApiCallFailure.IsFailure`; the four Admin moderation actions share one `ModerateAsync` method; five controllers read the Reporting Currency through one `GetReportingCurrencyForAsync(User, ...)` call; and `BudgetTrackerController` builds its eight "invalid request" responses in one place. Pages, messages and status codes are unchanged; the log line for a failed Admin moderation action is now worded `Admin action failed: {Operation}`.
 
 ### Removed
 
