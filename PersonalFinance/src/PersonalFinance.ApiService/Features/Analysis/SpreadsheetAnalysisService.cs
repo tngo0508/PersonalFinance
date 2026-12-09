@@ -9,7 +9,7 @@ using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.Constants;
 using PersonalFinance.Shared.DTOs.Currency;
 using ApiErrorEntryDto = PersonalFinance.Shared.Contracts.ApiErrorEntryDto;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.Enums;
 using PersonalFinance.Shared.Helpers;
 

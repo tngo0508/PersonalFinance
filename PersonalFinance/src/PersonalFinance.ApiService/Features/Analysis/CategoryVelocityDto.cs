@@ -1,4 +1,4 @@
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 
 namespace PersonalFinance.ApiService.Features.Analysis;
 

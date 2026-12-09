@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PersonalFinance.Data;
-using PersonalFinance.Shared.DTOs.DataExport;
+using PersonalFinance.Shared.DTOs.AccountLifecycle;
 using PersonalFinance.Shared.Enums;
 
 namespace PersonalFinance.ApiService.Features.AccountLifecycle;

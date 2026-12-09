@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Localization;
 using PersonalFinance.Shared.Contracts;
-using PersonalFinance.Shared.DTOs.DataExport;
+using PersonalFinance.Shared.DTOs.AccountLifecycle;
 using PersonalFinance.Web.Infrastructure;
 
 namespace PersonalFinance.Web.Areas.Identity.Pages.Account.Manage;

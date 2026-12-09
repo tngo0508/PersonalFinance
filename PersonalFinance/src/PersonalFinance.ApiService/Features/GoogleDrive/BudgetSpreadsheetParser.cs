@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PersonalFinance.ApiService.Infrastructure;
 using PersonalFinance.Shared.Contracts;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 
 namespace PersonalFinance.ApiService.Features.GoogleDrive;
 

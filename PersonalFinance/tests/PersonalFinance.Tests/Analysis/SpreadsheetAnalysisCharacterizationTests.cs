@@ -13,7 +13,7 @@ using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.Contracts;
 using PersonalFinance.Shared.DTOs.BudgetPlanner;
 using PersonalFinance.Shared.DTOs.Dashboard;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.Enums;
 using CreateNotificationRequestDto = PersonalFinance.ApiService.Infrastructure.CreateNotificationRequestDto;
 using NotificationDto = PersonalFinance.ApiService.Infrastructure.NotificationDto;

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using PersonalFinance.ApiService.Features.AccountLifecycle;
 using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
-using PersonalFinance.Shared.DTOs.DataExport;
+using PersonalFinance.Shared.DTOs.AccountLifecycle;
 using PersonalFinance.Shared.Enums;
 using PersonalFinance.Tests.TestSupport;
 using FeedbackEntity = PersonalFinance.Data.Entities.Feedback;

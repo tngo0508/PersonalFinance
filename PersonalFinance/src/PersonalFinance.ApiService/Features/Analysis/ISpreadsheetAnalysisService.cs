@@ -1,5 +1,5 @@
 using PersonalFinance.ApiService.Infrastructure;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.Enums;
 
 namespace PersonalFinance.ApiService.Features.Analysis;

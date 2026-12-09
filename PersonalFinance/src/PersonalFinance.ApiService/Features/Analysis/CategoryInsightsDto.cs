@@ -1,6 +1,6 @@
 using PersonalFinance.ApiService.Infrastructure;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.DTOs.Currency;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
 
 namespace PersonalFinance.ApiService.Features.Analysis;
 
