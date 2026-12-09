@@ -842,7 +842,7 @@ element.innerHTML = userInput;
 
 ### Global Libraries
 The following libraries are available as global variables (declared in ESLint globals):
-- **jQuery** (`$`, `jQuery`) — DOM manipulation and AJAX
+- **jQuery** (`$`, `jQuery`) — used by the Google Drive page only (DataTables is a jQuery plugin); new code uses the plain DOM and `fetch`
 - **Chart.js** (`Chart`) — Chart rendering
 - **DataTables** (`DataTable`) — Table enhancement
 - **Bootstrap** (`bootstrap`) — UI components
@@ -850,13 +850,28 @@ The following libraries are available as global variables (declared in ESLint gl
 ### File Organization
 Organize JavaScript files by feature under `wwwroot/js/`:
 
+Every feature has its own folder, named in kebab-case; no script sits at the `js/` root. Start each file with a
+header comment that names the page (view) it serves.
+
 ```
 wwwroot/js/
-├── core/          # Core utilities and site-wide scripts
-├── networth/      # Net worth feature modules
-├── google-drive/  # Google Drive integration
-├── news/          # News feature
-└── community.js   # Community feature
+├── core/                   # Loaded by _Layout on every page: utils, i18n, theme, sidebar, search, notifications
+├── analysis/               # Analysis page: analysis-charts.js, money-flow.js
+├── budget/                 # Budget page
+├── budget-tracker/         # Budget Tracker page
+├── community/              # Community (Guild Hall) page
+├── currency-converter/     # Currency Converter page
+├── dashboard/              # Dashboard page, one file per section
+├── financial-universe/     # Financial Universe page
+├── google-drive/           # Google Drive pages
+├── investment-calculator/  # Investment Calculator page
+├── landing/                # Landing Page (Views/Home/Index.cshtml)
+├── learning/               # Journey (the Atelier) pages
+├── money-priorities/       # Money Priorities page
+├── networth/               # Net Worth page, eight modules sharing window.NW
+├── news/                   # Finance News page
+├── research/               # Research page, one file per tab
+└── savings-goals/          # Savings Goals page
 ```
 
 ### References

@@ -1,4 +1,10 @@
 /* global PFI18n, ChartPalette */
+/**
+ * Analysis page charts (Views/Analysis/Index.cshtml): the month sparklines, the spending-pace chart and the two
+ * trend charts, drawn with Chart.js. The Money Flow diagram on the same page is in money-flow.js.
+ *
+ * Not to be confused with js/dashboard/, which serves the Dashboard page.
+ */
 (function () {
     'use strict';
 

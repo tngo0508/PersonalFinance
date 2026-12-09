@@ -1,7 +1,16 @@
 /* global PFI18n */
 /**
- * Net Worth Projection page — main orchestrator.
- * Coordinates all networth modules: utils, charts, sliders, api, presets, ui.
+ * Net Worth Projection page — main orchestrator (Views/Networth/Index.cshtml).
+ *
+ * The page loads eight scripts in this order, and each adds its functions to the shared window.NW object:
+ *   networth-utils.js      constants, parsing and validation
+ *   networth-runway.js     the D3 runway chart
+ *   networth-sliders.js    keeps each slider and its number field in step
+ *   networth-breakdown.js  the FI Breakdown cards
+ *   networth-api.js        posts the inputs and receives a new projection
+ *   networth-presets.js    preset scenarios, randomise, reset
+ *   networth-ui.js         headline, levers, milestones and the year table
+ *   networth.js            this file: wires the buttons and starts the page
  */
 (function () {
     'use strict';

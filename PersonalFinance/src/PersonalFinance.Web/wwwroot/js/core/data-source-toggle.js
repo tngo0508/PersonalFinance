@@ -1,3 +1,10 @@
+/**
+ * The budget data source toggle (Views/Shared/_DataSourceToggle.cshtml), shown on the Analysis page and on two
+ * Dashboard sections. A click posts the choice to /BudgetTracker/SetDataSource and reloads the page, so every
+ * figure on it is read again from the chosen source.
+ *
+ * It lives in core/ and is loaded by _Layout because more than one page shows the toggle.
+ */
 (function () {
     'use strict';
 

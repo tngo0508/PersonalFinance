@@ -153,7 +153,7 @@
                                     }
                                 </div>
                             </div>
-                            @* js/savingsgoals/savings-goals.js asks for confirmation, naming the goal. *@
+                            @* js/savings-goals/savings-goals.js asks for confirmation, naming the goal. *@
                             <form asp-action="Delete" asp-controller="SavingsGoals" method="post"
                                   class="savings-goal-delete-form" data-goal-name="@goal.Name">
                                 @Html.AntiForgeryToken()
@@ -382,7 +382,7 @@
                                                         </form>
                                                     </details>
                                                 }
-                                                @* js/savingsgoals/savings-goals.js asks for confirmation. *@
+                                                @* js/savings-goals/savings-goals.js asks for confirmation. *@
                                                 <form asp-action="DeleteContribution" asp-controller="SavingsGoals" method="post"
                                                       class="savings-history-delete-form">
                                                     @Html.AntiForgeryToken()
@@ -532,5 +532,5 @@
 
 @section Scripts {
     <js-strings prefix="SavingsGoals.Js." />
-    <script src="~/js/savingsgoals/savings-goals.js" asp-append-version="true"></script>
+    <script src="~/js/savings-goals/savings-goals.js" asp-append-version="true"></script>
 }
