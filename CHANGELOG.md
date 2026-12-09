@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `IAdminService`, `AdminService`, `BrevoEmailSender` and `BrevoOptions` gained XML documentation.
   - The five classes that used primary constructors (`ApiErrorException`, `ApiErrorExceptionFilter` and three private helper classes) use ordinary constructors, as the coding standard asks.
   - One type per file: `IBudgetMonthReader.cs` and `ISpreadsheetAnalysisService.cs` are split so `IBudgetDataProvider`, the budget month data types and the analysis result types can be found by file name; `IdentityEmailSender` has its own file.
+  - One type per file in `PersonalFinance.Shared` too: the 39 files under `DTOs/` and `Contracts/` that held several types (`DataExportDtos.cs` had 27, `CommunityDto.cs` 22) are now 234 files named after their type. Namespaces, property names and the JSON on the wire are unchanged.
   - The last `#region` is gone, and the "failed but not cancelled" catch filters in `LearningController` and `CurrencyConverterController` are parenthesised like the other controllers'.
   - Stale comments corrected: Budget Planner amounts are no longer described as dollars, and the category colour fallback is no longer called deterministic.
 
