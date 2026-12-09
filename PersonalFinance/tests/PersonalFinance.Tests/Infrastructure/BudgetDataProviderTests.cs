@@ -6,6 +6,7 @@ using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.DTOs.BudgetTracker;
 using PersonalFinance.Shared.Enums;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.Infrastructure;
 
@@ -45,14 +46,6 @@ public class BudgetDataProviderTests
         return new AppDbContext(options);
     }
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"BudgetDataProvider_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private static (BudgetDataProvider provider, BudgetDataSourceService sourceService, SheetBudgetMonthReader
         sheetReader, TrackerBudgetMonthReader trackerReader) CreateServices(AppDbContext db)
     {
@@ -67,7 +60,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task DataSourcePreference_DefaultResolution_WhenNoSnapshots_ReturnsBudgetTracker()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         (BudgetDataProvider _, BudgetDataSourceService? sourceService, SheetBudgetMonthReader _, TrackerBudgetMonthReader _) = CreateServices(db);
 
         BudgetDataSourceDto pref = await sourceService.GetDataSourcePreferenceAsync(UserId);
@@ -79,7 +72,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task DataSourcePreference_DefaultResolution_WhenSnapshotsExist_ReturnsGoogleSheet()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(new SpreadsheetBudgetSnapshot
         {
             UserId = UserId,
@@ -100,7 +93,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task DataSourcePreference_ExplicitPreference_OverridesDefault()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(new SpreadsheetBudgetSnapshot
         {
             UserId = UserId,
@@ -128,7 +121,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task SheetBudgetMonthReader_GetMonth_MapsSnapshotDataCorrectly()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(new SpreadsheetBudgetSnapshot
         {
             UserId = UserId,
@@ -168,7 +161,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task SheetBudgetMonthReader_GetTransactions_RespectsDateRangeAndTake()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.AddRange(
             new SpreadsheetTransactionRecord
             {
@@ -220,7 +213,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task TrackerBudgetMonthReader_GetMonth_CalculatesActualFromTransactions()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var catFood = new BudgetCategory
         { Id = 1, UserId = UserId, Name = "Food", Kind = BudgetCategoryKind.Expense, SortOrder = 10 };
         var catPay = new BudgetCategory
@@ -301,7 +294,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task TrackerBudgetMonthReader_GetMonth_ActualOverrideReplacesTransactionSum()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var catFood = new BudgetCategory
         { Id = 1, UserId = UserId, Name = "Food", Kind = BudgetCategoryKind.Expense, SortOrder = 10 };
         db.BudgetCategories.Add(catFood);
@@ -344,7 +337,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task TrackerBudgetMonthReader_GetMonth_ShowsAnArchivedCategory_OnlyWithAPlannedAmount()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var catActive = new BudgetCategory
         { Id = 1, UserId = UserId, Name = "Active Cat", Kind = BudgetCategoryKind.Expense, SortOrder = 10 };
         var catArchivedWithLine = new BudgetCategory
@@ -404,7 +397,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task TrackerBudgetMonthReader_GetTransactions_RespectsDateRangeAndMapsType()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var catFood = new BudgetCategory
         { Id = 1, UserId = UserId, Name = "Food", Kind = BudgetCategoryKind.Expense, SortOrder = 10 };
         var catPay = new BudgetCategory
@@ -445,7 +438,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task BudgetDataProvider_ActiveSource_RoutesToCorrectReader()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         // Seed Google Sheet snapshot
         db.SpreadsheetBudgetSnapshots.Add(new SpreadsheetBudgetSnapshot
         {
@@ -494,7 +487,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task BudgetDataProvider_SheetTrend_PreservesEachSnapshotAndItsCount()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.AddRange(
             new SpreadsheetBudgetSnapshot
             {
@@ -577,7 +570,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task BudgetDataProvider_TrackerTrend_UsesOneEffectiveMonthPointAndNeverFallsBack()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(new SpreadsheetBudgetSnapshot
         {
             UserId = UserId,
@@ -645,7 +638,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task BudgetDataProvider_NoFallbackRule_WhenActiveSourceEmpty_ReturnsNullOrEmpty()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         // Google Sheet has data for October 2026
         db.SpreadsheetBudgetSnapshots.Add(new SpreadsheetBudgetSnapshot
         {
@@ -683,7 +676,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task AvailableYears_AggregatesDistinctYearsFromPlansAndTransactions()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.MonthlyBudgetPlans.AddRange(
             new MonthlyBudgetPlan { UserId = UserId, Year = 2025, Month = 12 },
             new MonthlyBudgetPlan { UserId = UserId, Year = 2026, Month = 1 });
@@ -706,7 +699,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task TrackerBudgetMonthReader_GetMonthsAsync_ReturnsAllActiveMonthsSorted()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.MonthlyBudgetPlans.AddRange(
             new MonthlyBudgetPlan { UserId = UserId, Year = 2026, Month = 11 },
             new MonthlyBudgetPlan { UserId = UserId, Year = 2026, Month = 3 });
@@ -730,7 +723,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task UserIsolation_OtherUsersDataNeverVisibleInReadersOrSourceService()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         // Seed data for OtherUserId
         db.SpreadsheetBudgetSnapshots.Add(new SpreadsheetBudgetSnapshot
@@ -861,7 +854,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task BudgetDataProvider_DefaultSource_RoutesTransactionsAndAvailableYears()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         // Seed Google Sheet snapshot and transaction
         var snapshot = new SpreadsheetBudgetSnapshot
         {
@@ -904,7 +897,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task SheetBudgetMonthReader_MultiSnapshot_AggregatesTotalsAndMergesCategories()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.AddRange(
             new SpreadsheetBudgetSnapshot
             {
@@ -966,7 +959,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task TransactionDateBoundaries_FirstAndLastDayOfMonths()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var snapshot = new SpreadsheetBudgetSnapshot
         { UserId = UserId, Year = 2026, MonthNumber = 10, ConnectionId = 1 };
         db.SpreadsheetBudgetSnapshots.Add(snapshot);
@@ -1020,7 +1013,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task MonthlyBudgetService_And_TrackerBudgetMonthReader_ParityTest()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var monthlyBudgetService = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         (BudgetDataProvider _, BudgetDataSourceService _, SheetBudgetMonthReader _, TrackerBudgetMonthReader? trackerReader) = CreateServices(db);
 
@@ -1135,7 +1128,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task TrackerBudgetMonthReader_SeparatesExpenseAndIncomeCategories_WithSameName()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         var expenseOther = new BudgetCategory
         { Id = 1, UserId = UserId, Name = "Other", Kind = BudgetCategoryKind.Expense, SortOrder = 10 };
@@ -1196,7 +1189,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task GetTransactionsAsync_OpenRangeWithTake_ReturnsNewestRecords_BothReaders()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         // 1. Sheet transactions
         var snapshot = new SpreadsheetBudgetSnapshot
@@ -1262,7 +1255,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task SheetBudgetMonthReader_PreservesNullStartingAndEndingBalances_WhenAllNull()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(new SpreadsheetBudgetSnapshot
         {
             UserId = UserId,
@@ -1287,7 +1280,7 @@ public class BudgetDataProviderTests
     [Fact]
     public async Task TrackerBudgetMonthReader_YearBoundsGuard_ReturnsEmptyOrNull()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         (BudgetDataProvider _, BudgetDataSourceService _, SheetBudgetMonthReader _, TrackerBudgetMonthReader? trackerReader) = CreateServices(db);
 
         List<BudgetMonthData> monthsInvalid = await trackerReader.GetMonthsAsync(UserId, 9999);

@@ -10,6 +10,7 @@ using PersonalFinance.Shared.Constants;
 using PersonalFinance.Shared.Contracts;
 using PersonalFinance.Shared.DTOs.MoneyPriorities;
 using PersonalFinance.Shared.Helpers;
+using PersonalFinance.Tests.TestSupport;
 using MoneyPrioritiesApiController = PersonalFinance.ApiService.Features.MoneyPriorities.MoneyPrioritiesController;
 
 namespace PersonalFinance.Tests.MoneyPriorities;
@@ -22,11 +23,6 @@ public class MoneyPrioritiesEndpointTests
 {
     private const string UserId = "endpoint-user";
     private const string OtherUserId = "endpoint-other";
-
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"MoneyPrioritiesEndpoint_{Guid.NewGuid():N}")
-            .Options);
 
     private static MoneyPrioritiesApiController CreateController(AppDbContext db, string userId = UserId)
     {
@@ -51,7 +47,7 @@ public class MoneyPrioritiesEndpointTests
     [Fact]
     public async Task Submit_AValidWalk_ReturnsTheResult_AndSavesItForTheAccount()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IActionResult result = await CreateController(db).Submit(DebtRequest());
 
@@ -65,7 +61,7 @@ public class MoneyPrioritiesEndpointTests
     [Fact]
     public async Task Submit_AnInvalidWalk_Returns400_WithAKeyedEntryPerField_AndSavesNothing()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var request = new SubmitPriorityWalkRequest { MonthlyAmount = 0m, DebtApr = 22m };
 
         IActionResult result = await CreateController(db).Submit(request);
@@ -87,7 +83,7 @@ public class MoneyPrioritiesEndpointTests
     [Fact]
     public async Task List_ReturnsOnlyTheAccountsWalks()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         await CreateController(db).Submit(DebtRequest());
         await CreateController(db, OtherUserId).Submit(DebtRequest());
 
@@ -102,7 +98,7 @@ public class MoneyPrioritiesEndpointTests
     [Fact]
     public async Task Get_OwnWalk_ReturnsIt_AnotherAccountsWalk_IsNotFound()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         await CreateController(db).Submit(DebtRequest());
         await CreateController(db, OtherUserId).Submit(DebtRequest());
         int mine = (await db.PriorityWalks.SingleAsync(w => w.UserId == UserId)).Id;
@@ -118,7 +114,7 @@ public class MoneyPrioritiesEndpointTests
     [Fact]
     public async Task Delete_OwnWalk_IsNoContent_AnotherAccountsWalk_IsNotFound_AndKept()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         await CreateController(db).Submit(DebtRequest());
         await CreateController(db, OtherUserId).Submit(DebtRequest());
         int mine = (await db.PriorityWalks.SingleAsync(w => w.UserId == UserId)).Id;
@@ -134,7 +130,7 @@ public class MoneyPrioritiesEndpointTests
     [Fact]
     public async Task Tree_ReturnsTheWholeTree()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IActionResult result = CreateController(db).Tree();
 

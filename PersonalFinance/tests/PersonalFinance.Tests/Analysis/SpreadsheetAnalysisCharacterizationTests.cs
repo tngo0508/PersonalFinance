@@ -11,10 +11,11 @@ using PersonalFinance.ApiService.Infrastructure;
 using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.Contracts;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.DTOs.BudgetPlanner;
 using PersonalFinance.Shared.DTOs.Dashboard;
-using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.Enums;
+using PersonalFinance.Tests.TestSupport;
 using CreateNotificationRequestDto = PersonalFinance.ApiService.Infrastructure.CreateNotificationRequestDto;
 using NotificationDto = PersonalFinance.ApiService.Infrastructure.NotificationDto;
 
@@ -30,14 +31,6 @@ public class SpreadsheetAnalysisCharacterizationTests
     private static readonly int[] ExpectedYears2026And2025 = [2026, 2025];
     private static readonly int[] ExpectedMonthsJanuaryAndOctober = [1, 10];
     private static readonly int[] ExpectedYears2026Only = [2026];
-
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"CharDb_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
 
     private static SpreadsheetAnalysisService CreateService(AppDbContext db,
         INotificationService? notificationService = null)
@@ -100,7 +93,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task GetSummaryStatisticsAsync_ReturnsAggregatedMetrics()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(CreateSnapshot());
         await db.SaveChangesAsync();
 
@@ -121,7 +114,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task GetTrendDataAsync_ReturnsAllMonthsInYearSorted()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.AddRange(
             CreateSnapshot(year: 2026, month: 11, monthName: "November", actualIncome: 6000m, actualExpenses: 4000m),
             CreateSnapshot(year: 2026, month: 10, monthName: "October", actualIncome: 5000m, actualExpenses: 3000m));
@@ -141,7 +134,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task GetCategoryInsightsAsync_ParsesCategoryBreakdownJson()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(CreateSnapshot(categoryJson:
             "[{\"categoryName\":\"Dining\",\"budgetedAmount\":300,\"actualAmount\":400},{\"categoryName\":\"Utilities\",\"budgetedAmount\":200,\"actualAmount\":150}]"));
         await db.SaveChangesAsync();
@@ -172,7 +165,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     public async Task GetCategoryInsightsAsync_CarriesTheMonthsOwnIncomeAndExpenses(int? month)
     {
         // With no month selected the summary sums the year, so Money Flow needs the insights' own month totals.
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(CreateSnapshot(month: 1, monthName: "January", actualIncome: 9000m,
             actualExpenses: 8000m));
         db.SpreadsheetBudgetSnapshots.Add(CreateSnapshot(actualIncome: 5500m, actualExpenses: 3800m));
@@ -191,7 +184,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task GetBudgetVarianceAsync_RanksCategoriesByVariance()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(CreateSnapshot(categoryJson:
             "[{\"categoryName\":\"Groceries\",\"budgetedAmount\":500,\"actualAmount\":600},{\"categoryName\":\"Travel\",\"budgetedAmount\":1000,\"actualAmount\":800}]"));
         await db.SaveChangesAsync();
@@ -216,7 +209,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task GetAvailableYearsAndMonths_ReturnsDistinctSortedLists()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.AddRange(
             CreateSnapshot(year: 2025, month: 12),
             CreateSnapshot(year: 2026, month: 1),
@@ -236,7 +229,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task MultiSnapshot_SameMonth_AggregatesTotalsAndMergesCategoriesCaseInsensitively()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.AddRange(
             new SpreadsheetBudgetSnapshot
             {
@@ -301,7 +294,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     public async Task GetSpendingVelocityAsync_ForAPastMonth_SpreadsItsSpendOverEveryDay()
     {
         // A past month, so the result does not depend on today: the service reads DateTime.UtcNow for the current month.
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SpreadsheetBudgetSnapshot snapshot = CreateSnapshot(year: 2025, month: 10, budgetedExpenses: 3100m, actualExpenses: 1550m);
         db.SpreadsheetBudgetSnapshots.Add(snapshot);
 
@@ -362,7 +355,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task CategoryBreakdown_WithInvalidJson_ReturnsEmptyCategoriesWithoutFailing()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(CreateSnapshot(categoryJson: "INVALID-JSON-{{{"));
         await db.SaveChangesAsync();
 
@@ -382,7 +375,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     public async Task UserIsolation_OtherUsersDataNeverReturned()
     {
         const string otherUserId = "other-char-user";
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.AddRange(
             CreateSnapshot(userId: UserId, year: 2026, month: 10, actualIncome: 5000m, actualExpenses: 3000m),
             CreateSnapshot(userId: otherUserId, year: 2026, month: 10, actualIncome: 99999m, actualExpenses: 88888m));
@@ -403,7 +396,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task BudgetService_CheckBudgetAlerts_CreatesExceededNotificationWhen100PercentOrMore()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(CreateSnapshot(budgetedExpenses: 1000m, actualExpenses: 1100m)); // 110%
         await db.SaveChangesAsync();
 
@@ -426,7 +419,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task BudgetService_CheckBudgetAlerts_CreatesNotificationWhenThresholdExceeded()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(CreateSnapshot(budgetedExpenses: 1000m, actualExpenses: 900m)); // 90%
         await db.SaveChangesAsync();
 
@@ -449,7 +442,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task GetTrendDataAsync_WithMultipleSnapshotsInSameMonth_ReturnsOnePointPerSnapshot()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.AddRange(
             new SpreadsheetBudgetSnapshot
             {
@@ -487,7 +480,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task GetSpendingVelocityAsync_WithMultipleSnapshotsInSameMonth_CalculatesCorrectVelocity()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var snapshot1 = new SpreadsheetBudgetSnapshot
         {
             UserId = UserId,
@@ -552,7 +545,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task SpreadsheetAnalysis_WhenSourceIsBudgetTracker_ReturnsTrackerSummaryAndVelocity()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetSourcePreferences.Add(new UserBudgetSourcePreference
         {
             UserId = UserId,
@@ -603,7 +596,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task SpreadsheetAnalysisController_GetDashboard_ReturnsActiveSourceAndMatchesProviderOutput()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetSourcePreferences.Add(new UserBudgetSourcePreference
         {
             UserId = UserId,
@@ -649,7 +642,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     [Fact]
     public async Task SpreadsheetAnalysisController_GetDashboard_WhenEmpty_ReturnsHasDataFalseWithActiveSource()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         SpreadsheetAnalysisController controller = CreateAnalysisController(db);
 
@@ -669,7 +662,7 @@ public class SpreadsheetAnalysisCharacterizationTests
     public async Task
         SpreadsheetAnalysisController_GetDashboard_WhenRequestedMonthMissing_KeepsYearMonthAndListsOtherMonths()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetSourcePreferences.Add(new UserBudgetSourcePreference
         {
             UserId = UserId,

@@ -5,6 +5,7 @@ using PersonalFinance.ApiService.Features.AiAssistant;
 using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.Constants;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.AiAssistant;
 
@@ -15,14 +16,6 @@ public class AiQuotaServiceTests
 {
     private const string UserId = "quota-user";
     private const string OtherUserId = "other-user";
-
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"Quota_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
 
     [Fact]
     public async Task CheckQuotaAsync_UsesConfiguredLimitsAcrossServiceInstances()
@@ -50,7 +43,7 @@ public class AiQuotaServiceTests
     [Fact]
     public async Task CheckQuotaAsync_AdminSkipsTheDailyLimitButNotTheMonthlyBudget()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Roles.Add(new IdentityRole { Id = "role-admin", Name = AppRoles.Admin });
         db.UserRoles.Add(new IdentityUserRole<string> { UserId = UserId, RoleId = "role-admin" });
         await db.SaveChangesAsync();
@@ -76,7 +69,7 @@ public class AiQuotaServiceTests
     [InlineData("anonymous")]
     public async Task CheckQuotaAsync_AnonymousRequestsAreDenied(string userId)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         Assert.False((await new AiQuotaService(db).CheckQuotaAsync(userId, "chat")).Allowed);
     }
 
@@ -84,7 +77,7 @@ public class AiQuotaServiceTests
     public async Task CheckQuotaAsync_WhenNoUsage_ReturnsAllowed()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new AiQuotaService(db);
 
         // Act
@@ -100,7 +93,7 @@ public class AiQuotaServiceTests
     public async Task CheckQuotaAsync_WhenUserExceedsDailyLimit_ReturnsDenied()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new AiQuotaService(db);
         DateTime today = DateTime.UtcNow;
 
@@ -131,7 +124,7 @@ public class AiQuotaServiceTests
     public async Task CheckQuotaAsync_WhenOtherUserExceedsLimit_CurrentUserAllowed()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new AiQuotaService(db);
         DateTime today = DateTime.UtcNow;
 
@@ -161,7 +154,7 @@ public class AiQuotaServiceTests
     public async Task CheckQuotaAsync_WhenMonthlyBudgetExceeded_ReturnsDenied()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new AiQuotaService(db);
         DateTime now = DateTime.UtcNow;
         var monthStart = new DateTime(now.Year, now.Month, 1);
@@ -193,7 +186,7 @@ public class AiQuotaServiceTests
     public async Task CheckQuotaAsync_WhenBudgetNearWarningThreshold_ReturnsWarning()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new AiQuotaService(db);
         DateTime now = DateTime.UtcNow;
         var monthStart = new DateTime(now.Year, now.Month, 1);
@@ -225,7 +218,7 @@ public class AiQuotaServiceTests
     public async Task RecordUsageAsync_SavesRecordToDatabase()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new AiQuotaService(db);
 
         // Act
@@ -275,7 +268,7 @@ public class AiQuotaServiceTests
     public async Task CheckQuotaAsync_OldRecords_DoNotCount()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new AiQuotaService(db);
         DateTime yesterday = DateTime.UtcNow.AddDays(-1);
         DateTime lastMonth = DateTime.UtcNow.AddMonths(-1);

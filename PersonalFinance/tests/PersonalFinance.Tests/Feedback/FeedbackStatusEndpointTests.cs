@@ -10,6 +10,7 @@ using PersonalFinance.Shared.Constants;
 using PersonalFinance.Shared.Contracts;
 using PersonalFinance.Shared.DTOs.Feedback;
 using PersonalFinance.Shared.Enums;
+using PersonalFinance.Tests.TestSupport;
 using FeedbackApiController = PersonalFinance.ApiService.Features.Feedback.FeedbackController;
 using FeedbackEntity = PersonalFinance.Data.Entities.Feedback;
 
@@ -21,11 +22,6 @@ namespace PersonalFinance.Tests.Feedback;
 /// </summary>
 public class FeedbackStatusEndpointTests
 {
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"FeedbackStatusEndpoint_{Guid.NewGuid():N}")
-            .Options);
-
     private static FeedbackApiController CreateController(AppDbContext db)
     {
         var service = new FeedbackService(db,
@@ -52,7 +48,7 @@ public class FeedbackStatusEndpointTests
     [Fact]
     public async Task ChangeStatus_KnownFeedback_ReturnsNoContent()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         int id = await AddFeedbackAsync(db);
 
         IActionResult result = await CreateController(db).ChangeStatus(id,
@@ -64,7 +60,7 @@ public class FeedbackStatusEndpointTests
     [Fact]
     public async Task ChangeStatus_UnknownFeedback_ReturnsNotFound()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IActionResult result = await CreateController(db).ChangeStatus(999,
             new ChangeFeedbackStatusRequest { Status = FeedbackStatus.Reviewed });
@@ -75,7 +71,7 @@ public class FeedbackStatusEndpointTests
     [Fact]
     public async Task ChangeStatus_UnknownStatus_ReturnsBadRequest_AndLeavesTheStatusUnchanged()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         int id = await AddFeedbackAsync(db);
 
         IActionResult result = await CreateController(db).ChangeStatus(id,
@@ -90,7 +86,7 @@ public class FeedbackStatusEndpointTests
     [Fact]
     public async Task List_UnknownStatus_ReturnsBadRequest()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IActionResult result = await CreateController(db).List((FeedbackStatus)99);
 
@@ -104,7 +100,7 @@ public class FeedbackStatusEndpointTests
     [Fact]
     public async Task List_NoStatus_ListsNewAndReviewedFeedback_ButNotArchived()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Feedback.AddRange(
             new FeedbackEntity { UserId = "user-1", Category = FeedbackCategory.Bug, Message = "New" },
             new FeedbackEntity

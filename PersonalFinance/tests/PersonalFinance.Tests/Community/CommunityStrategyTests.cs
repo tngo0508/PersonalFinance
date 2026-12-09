@@ -27,14 +27,6 @@ public class CommunityStrategyTests
 
     private readonly FixedTimeProvider _clock = new(new DateTimeOffset(2026, 10, 26, 9, 0, 0, TimeSpan.Zero));
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"CommunityStrategy_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private CommunityService CreateService(AppDbContext db) =>
         new(db, _clock, NullLogger<CommunityService>.Instance);
 
@@ -51,7 +43,7 @@ public class CommunityStrategyTests
     [Fact]
     public async Task SubmitStrategy_IsPending_AndOnlyItsAuthorSeesIt()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyRequestDto request = CommunityServiceTests.ValidStrategy();
         request.Title = "  The Sunday pantry audit  ";
@@ -72,7 +64,7 @@ public class CommunityStrategyTests
     [Fact]
     public async Task ReviewStrategy_Approved_ReachesEveryone_Rejected_StaysWithItsAuthor()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto approved = await SubmitAsync(service, Author, "Approved one");
         CommunityStrategyDto rejected = await SubmitAsync(service, Author, "Rejected one");
@@ -93,7 +85,7 @@ public class CommunityStrategyTests
     [Fact]
     public async Task Board_ShowsTheViewersPendingThenRejected_ThenApproved_NewestFirst_AndNeverAnotherAccountsUnapproved()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto olderApproved = await SubmitAsync(service, Reader, "Older approved");
         CommunityStrategyDto othersPending = await SubmitAsync(service, Reader, "Someone else's pending");
@@ -113,7 +105,7 @@ public class CommunityStrategyTests
     [Fact]
     public async Task Board_FilteredByCategory_HoldsOnlyThatCategory_TheViewersOwnIncluded()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto debt = await SubmitAsync(service, Reader, "Highest rate first", "Debt");
         CommunityStrategyDto groceries = await SubmitAsync(service, Reader, "Pantry audit", "Groceries");
@@ -130,7 +122,7 @@ public class CommunityStrategyTests
     [Fact]
     public async Task ReviewQueue_ListsTheStatusOldestFirst_FlaggingAmounts_WithoutBlockingThem()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyRequestDto flexing = CommunityServiceTests.ValidStrategy();
         flexing.Happened = "Saved $400 in two months.";
@@ -165,7 +157,7 @@ public class CommunityStrategyTests
     [Fact]
     public async Task ReviewStrategy_UnknownStrategy_ReturnsFalse()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         Assert.False(await CreateService(db).ReviewStrategyAsync(999, CommunityStrategyStatus.Approved));
     }
@@ -173,7 +165,7 @@ public class CommunityStrategyTests
     [Fact]
     public async Task AddComment_OnAStrategyNobodyElseCanSee_ThrowsInvalidStrategy()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto pending = await SubmitAsync(service, Author, "Still pending");
 
@@ -188,7 +180,7 @@ public class CommunityStrategyTests
     [Fact]
     public async Task Threads_LeaveOutCommentsOnAStrategyRejectedAfterApproval()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto strategy = await SubmitAsync(service, Author, "Approved, then rejected");
         await service.ReviewStrategyAsync(strategy.Id, CommunityStrategyStatus.Approved);

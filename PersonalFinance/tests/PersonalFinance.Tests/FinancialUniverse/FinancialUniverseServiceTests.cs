@@ -34,7 +34,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task EmptyAccount_HasOnePlaceholderPerKind_JoinedByRelationships()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World();
 
         FinancialUniverseGraphDto graph = await world.GraphAsync(db);
@@ -61,7 +61,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task IncomeSources_PoolIntoOneIncomeNode_LargestFirst()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World
         {
             Month = BudgetMonth(actualIncome: 5_000m, actualExpenses: 0m,
@@ -85,7 +85,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task ExpenseCategories_FoldSmallSurplusAndUncategorizedSpendingIntoOther()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World
         {
             // 9,000 spent of which 8,450 is categorized; Tea is under 3% of the 10,000 flow and Books is the sixth category.
@@ -120,7 +120,7 @@ public class FinancialUniverseServiceTests
         [
             ("Tea", 200m), ("Books", 350m), ("Gym", 400m), ("Fun", 500m), ("Car", 1_000m), ("Food", 2_000m), ("Rent", 4_000m)
         ];
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World
         {
             Month = BudgetMonth(actualIncome: 10_000m, actualExpenses: 8_450m, spending.Select(c => Expense(c.Name, c.Actual)).ToArray())
@@ -160,7 +160,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task SpendingWithNoCategories_ShowsAsOther_NotAsNothingSpent()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World { Month = BudgetMonth(actualIncome: 3_000m, actualExpenses: 1_200m) };
 
         FinancialUniverseGraphDto graph = await world.GraphAsync(db);
@@ -173,7 +173,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task IncomeWithNoSpending_ShowsTheSpendingPlaceholder_HangingOffIncome()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World { Month = BudgetMonth(actualIncome: 3_000m, actualExpenses: 0m, Income("Salary", 3_000m)) };
 
         FinancialUniverseGraphDto graph = await world.GraphAsync(db);
@@ -186,7 +186,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task ShortfallMonth_HasAShortfallInsteadOfSavings_AndTheGoalsHangOffIt()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World
         {
             Month = BudgetMonth(actualIncome: 1_000m, actualExpenses: 1_500m, Expense("Rent", 1_500m)),
@@ -206,7 +206,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task Goals_WeighTheMonthsContributions_AndAGoalWithNoneStillGetsAZeroEdge()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SavingsGoalResponseDto car = Goal(1, "Car", 150m, 1_000m);
         car.Contributions =
         [
@@ -233,7 +233,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task NetWorthAndScenarios_AreRelationshipsWithNoWeight()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World
         {
             Month = BudgetMonth(actualIncome: 2_000m, actualExpenses: 1_000m, Expense("Rent", 1_000m)),
@@ -260,7 +260,7 @@ public class FinancialUniverseServiceTests
     public async Task Amounts_ConvertIntoTheReportingCurrency_ContributionsAtTheirOwnDay()
     {
         // USD is the Reporting Currency; the đồng rate rises from 25,000 to 26,000 on 20 October.
-        await using AppDbContext db = CreateContext(Rate(25_000m, new DateOnly(2026, 10, 1)), Rate(26_000m, new DateOnly(2026, 10, 20)));
+        await using AppDbContext db = TestDb.CreateContext(Rate(25_000m, new DateOnly(2026, 10, 1)), Rate(26_000m, new DateOnly(2026, 10, 20)));
         SavingsGoalResponseDto tet = Goal(2, "Tết", 2_600_000m, 5_200_000m, "VND");
         tet.ReportingCurrentAmount = 100m;
         tet.ReportingTargetAmount = 200m;
@@ -291,7 +291,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task WithNoRate_AConvertedAmountIsNull_NeverZero()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World
         {
             NetWorth = new NetWorthParametersDto { CurrencyCode = "VND", StartingBalance = 26_000_000m, AnnualSavings = 2_600_000m }
@@ -308,7 +308,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task Nodes_ComeInRankOrder()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World
         {
             Month = BudgetMonth(actualIncome: 3_000m, actualExpenses: 1_000m, Income("Salary", 3_000m), Expense("Rent", 1_000m)),
@@ -336,7 +336,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task GoogleSheetSource_LinksBudgetNodesToAnalysis()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World
         {
             Source = BudgetDataSource.GoogleSheet,
@@ -353,7 +353,7 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task AvailableMonths_ListTheSourcesMonthsTheCurrentAndTheRequested_NewestFirst_EachOnce()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World
         {
             Month = BudgetMonth(actualIncome: 3_000m, actualExpenses: 1_000m, Expense("Rent", 1_000m)),
@@ -370,24 +370,13 @@ public class FinancialUniverseServiceTests
     [Fact]
     public async Task AvailableMonths_WithNoBudgetData_StillOfferTheRequestedAndTheCurrentMonth()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var world = new World();
 
         FinancialUniverseGraphDto graph = await world.GraphAsync(db, 2024, 2);
 
         Assert.Equal([(2026, 10), (2024, 2)], graph.AvailableMonths.Select(m => (m.Year, m.Month)));
         Assert.Equal((2024, 2), (graph.Year, graph.Month));
-    }
-
-    private static AppDbContext CreateContext(params ExchangeRate[] rates)
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"FinancialUniverse_{Guid.NewGuid():N}")
-            .Options;
-        var db = new AppDbContext(options);
-        db.ExchangeRates.AddRange(rates);
-        db.SaveChanges();
-        return db;
     }
 
     private static ExchangeRate Rate(decimal rate, DateOnly date) => new()

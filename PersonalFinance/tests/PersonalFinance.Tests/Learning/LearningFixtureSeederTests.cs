@@ -44,7 +44,7 @@ public class LearningFixtureSeederTests
     [Fact]
     public async Task Seed_OpensLessonTwo_WithLessonOnesCardsInTheReview_Once()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         LearningContent content = LearningContent.Load(LearningContentFolders.Fixture);
 
         await LearningFixtureSeeder.SeedAsync(db, content, _clock);
@@ -57,11 +57,6 @@ public class LearningFixtureSeederTests
         ReviewDto review = await journey.GetReviewAsync(LearningFixtureSeeder.UserId, "en");
         Assert.Equal(["emergency-fund", "compound-interest"], review.Cards.Select(c => c.Slug));
     }
-
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"LearningFixture_{Guid.NewGuid():N}")
-            .Options);
 
     private sealed class Environment(string name) : IHostEnvironment
     {

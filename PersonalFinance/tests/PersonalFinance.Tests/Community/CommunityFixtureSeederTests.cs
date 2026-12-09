@@ -38,7 +38,7 @@ public class CommunityFixtureSeederTests
     [Fact]
     public async Task Seed_StoresARunningChallenge_OnceWhileItRuns_AndAgainAfterItEnds()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         await CommunityFixtureSeeder.SeedAsync(db, _clock);
         await CommunityFixtureSeeder.SeedAsync(db, _clock);
@@ -55,11 +55,6 @@ public class CommunityFixtureSeederTests
 
         Assert.Equal(2, await db.CommunityChallenges.CountAsync());
     }
-
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"CommunityFixture_{Guid.NewGuid():N}")
-            .Options);
 
     private sealed class Environment(string name) : IHostEnvironment
     {

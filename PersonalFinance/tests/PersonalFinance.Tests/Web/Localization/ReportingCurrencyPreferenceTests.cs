@@ -19,7 +19,7 @@ public class ReportingCurrencyPreferenceTests
     [Fact]
     public async Task ReportingCurrency_NeverChosen_ReadsAsUsd()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         Assert.Equal("USD", await new UserPreferenceService(db, new FixedTimeProvider(Now)).GetReportingCurrencyAsync(UserId));
     }
@@ -27,7 +27,7 @@ public class ReportingCurrencyPreferenceTests
     [Fact]
     public async Task ReportingCurrency_SetOnTheLanguageRow_KeepsOneRow_AndLeavesTheLanguage()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new UserPreferenceService(db, new FixedTimeProvider(Now));
         await service.SetLanguageAsync(UserId, "vi");
 
@@ -44,7 +44,7 @@ public class ReportingCurrencyPreferenceTests
     [Fact]
     public async Task ReportingCurrency_SetBeforeAnyLanguage_LeavesTheLanguageUnchosen()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new UserPreferenceService(db, new FixedTimeProvider(Now));
 
         await service.SetReportingCurrencyAsync(UserId, "VND");
@@ -56,19 +56,11 @@ public class ReportingCurrencyPreferenceTests
     [Fact]
     public async Task ReportingCurrency_Unsupported_IsRejected_AndStoresNothing()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new UserPreferenceService(db, new FixedTimeProvider(Now));
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.SetReportingCurrencyAsync(UserId, "EUR"));
 
         Assert.Empty(await db.UserPreferences.ToListAsync());
-    }
-
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"ReportingCurrency_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
     }
 }

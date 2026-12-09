@@ -3,6 +3,7 @@ using PersonalFinance.ApiService.Features.Dashboard;
 using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.DTOs.Dashboard;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.Dashboard;
 
@@ -14,14 +15,6 @@ public class DashboardNetWorthSummaryTests
 {
     private const string UserId = "dashboard-user";
     private const string OtherUserId = "other-user";
-
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"DashboardNetWorth_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
 
     private static async Task<NetWorthSummaryDto?> GetNetWorthAsync(AppDbContext db, params NetWorthParameters[] rows)
     {
@@ -47,7 +40,7 @@ public class DashboardNetWorthSummaryTests
     [Fact]
     public async Task FiTarget_IsAnnualSpendingTimesTwentyFive()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(spending: 40_000m));
 
@@ -57,7 +50,7 @@ public class DashboardNetWorthSummaryTests
     [Fact]
     public async Task ProgressToFi_IsNetWorthOverFiTarget()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(balance: 250_000m, spending: 40_000m));
 
@@ -68,7 +61,7 @@ public class DashboardNetWorthSummaryTests
     [Fact]
     public async Task ProgressToFi_AboveOneHundredPercent_IsReportedUncappedAndMarkedReached()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(balance: 1_500_000m, spending: 40_000m));
 
@@ -79,7 +72,7 @@ public class DashboardNetWorthSummaryTests
     [Fact]
     public async Task ProgressToFi_ExactlyAtTarget_IsMarkedReached()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(balance: 1_000_000m, spending: 40_000m));
 
@@ -90,7 +83,7 @@ public class DashboardNetWorthSummaryTests
     [Fact]
     public async Task ProgressToFi_WhenSpendingIsZero_IsUnavailable()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(balance: 500_000m, spending: 0m));
 
@@ -102,7 +95,7 @@ public class DashboardNetWorthSummaryTests
     [Fact]
     public async Task SavingsRate_IsAnnualSavingsOverAnnualIncome()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(income: 80_000m, savings: 20_000m));
 
@@ -112,7 +105,7 @@ public class DashboardNetWorthSummaryTests
     [Fact]
     public async Task SavingsRate_WhenIncomeIsZero_IsUnavailable()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(income: 0m, savings: 20_000m));
 
@@ -122,7 +115,7 @@ public class DashboardNetWorthSummaryTests
     [Fact]
     public async Task Summary_ExposesCurrentNetWorthAndAges()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(balance: 123_456.78m));
 
@@ -134,7 +127,7 @@ public class DashboardNetWorthSummaryTests
     [Fact]
     public async Task Summary_UsesOnlyTheRequestingUsersParameters()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db,
             Parameters(balance: 999_999m, spending: 1m, userId: OtherUserId),
@@ -147,7 +140,7 @@ public class DashboardNetWorthSummaryTests
     [Fact]
     public async Task Summary_ExcludesSoftDeletedParameters()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         NetWorthParameters deleted = Parameters();
         deleted.IsDeleted = true;
         deleted.DeletedAt = DateTime.UtcNow;

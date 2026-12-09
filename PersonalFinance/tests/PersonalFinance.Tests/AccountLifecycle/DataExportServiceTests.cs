@@ -21,20 +21,12 @@ public class DataExportServiceTests
     private const string OtherUserId = "other-user";
     private static readonly DateTimeOffset Now = new(2026, 10, 22, 12, 0, 0, TimeSpan.Zero);
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"DataExport_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private static DataExportService CreateService(AppDbContext db) => new(db, new FixedTimeProvider(Now));
 
     [Fact]
     public async Task Export_ContainsTheAccountAndItsRecords()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Users.Add(new IdentityUser { Id = UserId, UserName = "me@example.com", Email = "me@example.com" });
         db.Roles.Add(new IdentityRole { Id = "role-user", Name = "User" });
         db.UserRoles.Add(new IdentityUserRole<string> { UserId = UserId, RoleId = "role-user" });
@@ -66,7 +58,7 @@ public class DataExportServiceTests
     [Fact]
     public async Task Export_JourneyProgress_CarriesCompletionsCardsAndThePreference_WithoutDeletedRows()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var first = new DateTime(2026, 10, 1, 22, 30, 0, DateTimeKind.Utc);
         db.LessonCompletions.Add(new LessonCompletion
         { UserId = UserId, LessonSlug = "borrow-wisely", FinishedAt = first.AddDays(1), TimeZoneId = "Asia/Ho_Chi_Minh" });
@@ -93,7 +85,7 @@ public class DataExportServiceTests
     [Fact]
     public async Task Export_NeverContainsAnotherAccountsRecords()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserDataSeed.OneOfEverything(db, UserId, "mine");
         UserDataSeed.OneOfEverything(db, OtherUserId, "theirs");
         await db.SaveChangesAsync();
@@ -113,7 +105,7 @@ public class DataExportServiceTests
     [Fact]
     public async Task Export_PriorityWalks_CarryEveryAnswer_OldestFirst_WithoutDeletedOrOtherAccountsWalks()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var newer = new PriorityWalk
         {
             UserId = UserId,
@@ -186,7 +178,7 @@ public class DataExportServiceTests
     [Fact]
     public async Task Export_InvestmentScenarios_CarryEveryInput_OldestFirst_WithoutDeletedOrOtherAccountsScenarios()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var newer = new InvestmentScenario
         {
             UserId = UserId,
@@ -259,7 +251,7 @@ public class DataExportServiceTests
     [Fact]
     public async Task Export_LeavesOutSoftDeletedAiUsage()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var deleted = new AiUsageRecord { UserId = UserId, Endpoint = "deleted-chat" };
         deleted.SoftDelete();
         db.AiUsageRecords.AddRange(deleted, new AiUsageRecord { UserId = UserId, Endpoint = "live-chat" });
@@ -306,7 +298,7 @@ public class DataExportServiceTests
     [Fact]
     public async Task Export_LeavesOutSoftDeletedRows()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var live = new SavingsGoal { UserId = UserId, Name = "Live goal" };
         var deleted = new SavingsGoal { UserId = UserId, Name = "Deleted goal" };
         deleted.SoftDelete();
@@ -321,7 +313,7 @@ public class DataExportServiceTests
     [Fact]
     public async Task Export_LeavesOutSoftDeletedTransactionsAndBudgetLines()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var category = new BudgetCategory { UserId = UserId, Name = "Food", Kind = BudgetCategoryKind.Expense };
         var plan = new MonthlyBudgetPlan { UserId = UserId, Year = 2026, Month = 3 };
         var deletedTransaction = new BudgetTransaction
@@ -343,7 +335,7 @@ public class DataExportServiceTests
     [Fact]
     public async Task Export_TransactionInADeletedCategory_KeepsTheCategoryName()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var category = new BudgetCategory { UserId = UserId, Name = "Old category", Kind = BudgetCategoryKind.Expense };
         db.BudgetCategories.Add(category);
         await db.SaveChangesAsync();
@@ -363,7 +355,7 @@ public class DataExportServiceTests
     [Fact]
     public async Task Export_NeverContainsGoogleDriveApiKeys()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.GoogleDriveConnections.Add(new GoogleDriveConnection
         {
             UserId = UserId,
@@ -386,7 +378,7 @@ public class DataExportServiceTests
     [Fact]
     public async Task Export_UnknownAccount_ReturnsEmptySections()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         DataExportDto export = await CreateService(db).ExportAsync("nobody");
 

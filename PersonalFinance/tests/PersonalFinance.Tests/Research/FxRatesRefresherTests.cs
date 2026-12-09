@@ -27,7 +27,7 @@ public class FxRatesRefresherTests
     [Fact]
     public async Task AnEmptyTable_FillsEveryQuoteFromTheFirstDate_ToToday_FromFrankfurter()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var frankfurter = new FakeFrankfurter();
 
         await Refresher(db, frankfurter, new FakeCurrencyApi()).RefreshAsync(CancellationToken.None);
@@ -47,7 +47,7 @@ public class FxRatesRefresherTests
     [Fact]
     public async Task AStoredQuote_ContinuesFromTheDayAfterItsLatest_AndANewQuote_BackfillsFromTheFirstDate()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.ExchangeRates.Add(Rate("VND", new DateOnly(2026, 10, 23), 25_800m, FxRatesRefresher.FrankfurterSource));
         await db.SaveChangesAsync();
         var frankfurter = new FakeFrankfurter();
@@ -65,7 +65,7 @@ public class FxRatesRefresherTests
     [Fact]
     public async Task UpToDateRates_AskNoSource()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.ExchangeRates.AddRange(Quotes.Select(quote => Rate(quote, Today, 100m, FxRatesRefresher.FrankfurterSource)));
         await db.SaveChangesAsync();
         var frankfurter = new FakeFrankfurter();
@@ -83,7 +83,7 @@ public class FxRatesRefresherTests
     public async Task WhenFrankfurterFailsOrHasNone_TheCurrencyApisLatestRateIsStored_ForEveryQuote(
         bool frankfurterAnswersNothing)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var frankfurter = new FakeFrankfurter
         {
             Failure = frankfurterAnswersNothing ? null : new HttpRequestException("down"),
@@ -102,7 +102,7 @@ public class FxRatesRefresherTests
     [Fact]
     public async Task AfterAFallbackDay_FrankfurterFillsTheDaysInBetween_AndKeepsTheFallbackRate()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.ExchangeRates.AddRange(
             Rate("VND", new DateOnly(2026, 10, 22), 25_800m, FxRatesRefresher.FrankfurterSource),
             Rate("VND", new DateOnly(2026, 10, 25), 25_831.81m, FxRatesRefresher.CurrencyApiSource));
@@ -127,7 +127,7 @@ public class FxRatesRefresherTests
     [Fact]
     public async Task ARefresh_EvictsTheCachedRates_SoAConversionSeesTheNewDay()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.ExchangeRates.Add(Rate("VND", new DateOnly(2026, 10, 23), 25_500m, FxRatesRefresher.FrankfurterSource));
         await db.SaveChangesAsync();
         ExchangeRateCache cache = TestCurrencyConverter.NewCache();
@@ -143,7 +143,7 @@ public class FxRatesRefresherTests
     [Fact]
     public async Task ARefresh_EvictsTheCachedRatesOfANewQuote()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         ExchangeRateCache cache = TestCurrencyConverter.NewCache();
         cache.Set(new RateKey("JPY", null), null);
 
@@ -155,7 +155,7 @@ public class FxRatesRefresherTests
     [Fact]
     public async Task WhenBothSourcesFail_TheRefreshThrows_AndStoresNothing()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         FxRatesRefresher refresher = Refresher(db, new FakeFrankfurter { Failure = new InvalidDataException("bad") },
             new FakeCurrencyApi { Failure = new HttpRequestException("down") });
 
@@ -239,11 +239,6 @@ public class FxRatesRefresherTests
 
     private static HttpResponseMessage Json(string body) =>
         new(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
-
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"FxRates_{Guid.NewGuid():N}")
-            .Options);
 
     /// <summary>Answers one rate a day, 25,000 plus the day of the month, for the days asked.</summary>
     private sealed class FakeFrankfurter : IFrankfurterClient

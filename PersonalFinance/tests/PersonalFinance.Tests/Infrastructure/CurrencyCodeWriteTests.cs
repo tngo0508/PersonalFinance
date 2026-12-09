@@ -35,7 +35,7 @@ public class CurrencyCodeWriteTests
     [Fact]
     public async Task Transaction_InVnd_IsStoredInWholeDong_AndAnUpdateWithoutACodeKeepsVnd()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         int categoryId = await AddCategoryAsync(db);
 
@@ -57,7 +57,7 @@ public class CurrencyCodeWriteTests
     [Fact]
     public async Task Transaction_WithoutACode_IsUsd_AsBeforeAmountsCarriedACurrency()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         int categoryId = await AddCategoryAsync(db);
 
@@ -74,7 +74,7 @@ public class CurrencyCodeWriteTests
     [Fact]
     public async Task BudgetLine_TakesTheRequestedCurrency_AndACopiedMonthKeepsIt()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         int categoryId = await AddCategoryAsync(db);
 
@@ -93,7 +93,7 @@ public class CurrencyCodeWriteTests
     [Fact]
     public async Task SavingsGoal_InVnd_RoundsItsTargetOpeningAndContributions_AndAnUpdateKeepsItsCurrency()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new SavingsGoalService(db, NullLogger<SavingsGoalService>.Instance, new NoNotifications(),
             TimeProvider.System, TestCurrencyConverter.Create(db));
 
@@ -114,7 +114,7 @@ public class CurrencyCodeWriteTests
     [Fact]
     public async Task BudgetAllocation_TakesTheRequestedCurrency_AndASaveWithoutACodeKeepsIt()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new BudgetService(db, NullLogger<BudgetService>.Instance, new NoNotifications(),
             TestBudgetDataProviderFactory.Create(db));
 
@@ -153,7 +153,7 @@ public class CurrencyCodeWriteTests
     [Fact]
     public async Task PriorityWalk_InAnotherCurrency_IsANewWalk_NotTheSameAnswers()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         MoneyPrioritiesService service = MoneyPrioritiesTestServices.Service(db);
         var usd = new SubmitPriorityWalkRequest { MonthlyAmount = 500m, DebtApr = 22m, DebtBalance = 5000m };
         var vnd = new SubmitPriorityWalkRequest
@@ -175,7 +175,7 @@ public class CurrencyCodeWriteTests
     [Fact]
     public async Task DriveConnection_WithoutACode_TakesTheReportingCurrency_AndAReconnectKeepsIt()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = "vi", ReportingCurrency = "VND" });
         await db.SaveChangesAsync();
         DriveConnectionService service = DriveService(db);
@@ -193,7 +193,7 @@ public class CurrencyCodeWriteTests
     [Fact]
     public async Task DriveConnection_WithACode_TakesIt_OverTheReportingCurrency()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         DriveConnectionService service = DriveService(db);
 
         await service.ConnectDriveAsync(UserId, new ConnectGoogleDriveRequestDto
@@ -208,7 +208,7 @@ public class CurrencyCodeWriteTests
     [Fact]
     public async Task DriveConnection_ForAnAccountWithNoPreference_IsUsd()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         await DriveService(db).ConnectDriveAsync(UserId, new ConnectGoogleDriveRequestDto
         {
@@ -227,11 +227,6 @@ public class CurrencyCodeWriteTests
         return new DriveConnectionService(new HttpClient(handler), new ConfigurationBuilder().Build(), db,
             NullLogger<DriveConnectionService>.Instance);
     }
-
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"CurrencyWrites_{Guid.NewGuid():N}")
-            .Options);
 
     private static async Task<int> AddCategoryAsync(AppDbContext db)
     {

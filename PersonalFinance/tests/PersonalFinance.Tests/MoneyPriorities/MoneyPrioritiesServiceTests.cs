@@ -21,11 +21,6 @@ public class MoneyPrioritiesServiceTests
     private const string OtherUserId = "other-user";
     private static readonly DateTimeOffset Now = new(2026, 10, 24, 15, 30, 0, TimeSpan.Zero);
 
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"MoneyPriorities_{Guid.NewGuid():N}")
-            .Options);
-
     private static MoneyPrioritiesService CreateService(AppDbContext db, DateTimeOffset? now = null) =>
         MoneyPrioritiesTestServices.Service(db, new FixedTimeProvider(now ?? Now));
 
@@ -52,7 +47,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_SavesTheWalk_WithOffPathAnswersNull()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SubmitPriorityWalkRequest request = DebtRequest();
         request.Purpose = "  Be debt free by spring  ";
         request.EmergencyFundMonths = 2m;
@@ -90,7 +85,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_ReturnsTheDebtLeaf_WithGoldenFigures_AndEverythingTheResultCardShows()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         PriorityWalkResultDto result = await CreateService(db).SubmitAsync(UserId, DebtRequest());
 
@@ -129,7 +124,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_TenYearHorizon_ProjectsTheGoldenBaseBalance()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         PriorityWalkResultDto result = await CreateService(db).SubmitAsync(UserId, HorizonRequest(10));
 
@@ -148,7 +143,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_LimitQuestionOnThePath_StoresTheAgeBandName_AndTheLimitsYear()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         PriorityWalkResultDto result = await CreateService(db).SubmitAsync(UserId, HorizonRequest(25));
 
@@ -174,7 +169,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_InAYearWithNoLimitsRow_UsesTheLatestRow()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         PriorityWalkResultDto result = await CreateService(db, new DateTimeOffset(2031, 1, 5, 0, 0, 0, TimeSpan.Zero))
             .SubmitAsync(UserId, HorizonRequest(25));
@@ -186,7 +181,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_DebtThatTakesLongerThanTheMaximum_ReturnsThatOutcome_WithoutFigures()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var request = new SubmitPriorityWalkRequest { MonthlyAmount = 100.01m, DebtApr = 12m, DebtBalance = 10_000m };
 
         PriorityWalkResultDto result = await CreateService(db).SubmitAsync(UserId, request);
@@ -203,7 +198,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_AmountAtAMonthsInterest_SaysItDoesNotCoverTheInterest()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var request = new SubmitPriorityWalkRequest { MonthlyAmount = 100m, DebtApr = 12m, DebtBalance = 10_000m };
 
         PriorityWalkResultDto result = await CreateService(db).SubmitAsync(UserId, request);
@@ -217,7 +212,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_IdenticalToTheLatestWalk_IsNotSavedAgain_AndReturnsThatWalk()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         MoneyPrioritiesService service = CreateService(db);
         SubmitPriorityWalkRequest first = DebtRequest();
         first.Purpose = "Debt free";
@@ -236,7 +231,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_ADifferentPurposeOrAnswer_SavesANewWalk()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         MoneyPrioritiesService service = CreateService(db);
 
         await service.SubmitAsync(UserId, DebtRequest());
@@ -254,7 +249,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_ComparesWithTheLatestWalkOnly_AndWithThisAccountsWalksOnly()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         MoneyPrioritiesService service = CreateService(db);
 
         await service.SubmitAsync(UserId, DebtRequest());
@@ -269,7 +264,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Submit_IdenticalToASoftDeletedLatestWalk_SavesANewWalk()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         MoneyPrioritiesService service = CreateService(db);
         PriorityWalkResultDto first = await service.SubmitAsync(UserId, DebtRequest());
         await service.DeleteAsync(UserId, first.WalkId);
@@ -283,7 +278,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task ListRecent_ReturnsTheTenNewest_NewestFirst_ForThisAccountOnly()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         DateTime start = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         for (int i = 0; i < 12; i++)
         {
@@ -308,7 +303,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task ListRecent_BreaksATieOnCreatedAt_ByTheNewerId()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         DateTime at = new(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         db.PriorityWalks.AddRange(Walk(UserId, at, 1m), Walk(UserId, at, 2m));
         await db.SaveChangesAsync();
@@ -321,7 +316,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Get_RecomputesTheFiguresFromTheStoredAnswers()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         PriorityWalk stored = Walk(UserId, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), 500m);
         stored.Purpose = "Retire early";
         db.PriorityWalks.Add(stored);
@@ -342,7 +337,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Get_AnL6Walk_UsesItsStoredLimitsYear_AndParsesItsAgeBand()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         PriorityWalk stored = Walk(UserId, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), 3_000m);
         stored.HorizonYears = 30;
         stored.AgeBand = nameof(RetirementAgeBand.Age50To59Or64Up);
@@ -369,7 +364,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Get_AnotherAccountsWalk_OrADeletedOne_IsNotFound()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         PriorityWalk theirs = Walk(OtherUserId, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), 500m);
         PriorityWalk deleted = Walk(UserId, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), 500m);
         deleted.SoftDelete();
@@ -385,7 +380,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Delete_SoftDeletesTheWalk()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         PriorityWalk mine = Walk(UserId, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), 500m);
         db.PriorityWalks.Add(mine);
         await db.SaveChangesAsync();
@@ -403,7 +398,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public async Task Delete_AnotherAccountsWalk_ReturnsFalse_AndKeepsIt()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         PriorityWalk theirs = Walk(OtherUserId, new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), 500m);
         db.PriorityWalks.Add(theirs);
         await db.SaveChangesAsync();
@@ -415,7 +410,7 @@ public class MoneyPrioritiesServiceTests
     [Fact]
     public void GetTree_ReturnsTheAuthoredTree_InAuthoredOrder()
     {
-        using AppDbContext db = CreateContext();
+        using AppDbContext db = TestDb.CreateContext();
 
         PriorityTreeDiagramDto tree = CreateService(db).GetTree();
 

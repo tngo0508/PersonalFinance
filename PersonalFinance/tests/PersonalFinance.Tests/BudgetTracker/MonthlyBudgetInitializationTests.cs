@@ -4,6 +4,7 @@ using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.DTOs.BudgetTracker;
 using PersonalFinance.Shared.Enums;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.BudgetTracker;
 
@@ -14,18 +15,10 @@ public class MonthlyBudgetInitializationTests
 {
     private const string UserId = "user-init";
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"BudgetInit_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     [Fact]
     public async Task CanCopyFromPrevious_IsFalse_WhenNoEarlierMonthHasPlan()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
 
         MonthlyBudgetSheetDto sheet = await service.GetSheetAsync(UserId, 2026, 10);
@@ -39,7 +32,7 @@ public class MonthlyBudgetInitializationTests
     [Fact]
     public async Task CanCopyFromPrevious_IsTrue_WhenEarlierMonthHasPlan()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -58,7 +51,7 @@ public class MonthlyBudgetInitializationTests
     [Fact]
     public async Task PreviousPlanMonth_IsGivenAsNumbers_SoThePageCanNameItInTheUserLanguage()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -77,7 +70,7 @@ public class MonthlyBudgetInitializationTests
     [Fact]
     public async Task InitializeMonth_CopyFromPrevious_CopiesOnlyPlannedAmounts()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -113,7 +106,7 @@ public class MonthlyBudgetInitializationTests
     [Fact]
     public async Task InitializeMonth_CopyFromPrevious_SkipsArchivedCategories()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -145,7 +138,7 @@ public class MonthlyBudgetInitializationTests
     [Fact]
     public async Task InitializeMonth_CopyFromPrevious_TakesNearestEarlierMonthWhenMonthsSkippedOrYearChanges()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -182,7 +175,7 @@ public class MonthlyBudgetInitializationTests
     [Fact]
     public async Task InitializeMonth_StartBlank_LeavesPlannedAmountsAtZero()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -205,7 +198,7 @@ public class MonthlyBudgetInitializationTests
     [Fact]
     public async Task InitializeMonth_IsIdempotent_DoubleSubmitDoesNotThrowOrDuplicate()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 

@@ -27,14 +27,6 @@ public class CommunityReactionTests
 
     private readonly FixedTimeProvider _clock = new(new DateTimeOffset(2026, 10, 29, 9, 0, 0, TimeSpan.Zero));
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"CommunityReaction_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private CommunityService CreateService(AppDbContext db) =>
         new(db, _clock, NullLogger<CommunityService>.Instance);
 
@@ -53,7 +45,7 @@ public class CommunityReactionTests
     [Fact]
     public async Task StrategyReactions_ToggleOncePerKindPerAccount_AndTheBoardCountsThem()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto strategy = await ApprovedStrategyAsync(service);
 
@@ -77,7 +69,7 @@ public class CommunityReactionTests
     [Fact]
     public async Task StrategyReaction_TakenBack_IsSoftDeleted_AndCanBeGivenAgain()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto strategy = await ApprovedStrategyAsync(service);
         await ReactAsync(service, Reader, CommunityReactionKind.Helpful, strategy.Id);
@@ -100,7 +92,7 @@ public class CommunityReactionTests
     [Fact]
     public async Task Reaction_OnAStrategyNobodyElseCanSee_Throws404()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto pending = await service.SubmitStrategyAsync(Author, CommunityServiceTests.ValidStrategy());
 
@@ -115,7 +107,7 @@ public class CommunityReactionTests
     [Fact]
     public async Task CommentReactions_ShowOnlyWhetherTheViewerReacted_NeverACount()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto strategy = await ApprovedStrategyAsync(service);
         CommunityCommentDto comment = await service.AddCommentAsync(Author,
@@ -138,7 +130,7 @@ public class CommunityReactionTests
     [Fact]
     public async Task Threads_HoldEachApprovedStrategysShownComments_OldestFirst()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto strategy = await ApprovedStrategyAsync(service);
         CommunityStrategyDto other = await ApprovedStrategyAsync(service);
@@ -160,7 +152,7 @@ public class CommunityReactionTests
     [Fact]
     public async Task HiddenComment_LeavesEveryThread_TakesNoReactions_AndCanBeShownAgain()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto strategy = await ApprovedStrategyAsync(service);
         CommunityCommentDto comment = await service.AddCommentAsync(Reader,
@@ -183,7 +175,7 @@ public class CommunityReactionTests
     [Fact]
     public async Task CommentReviewList_IsNewestFirst_HiddenIncluded_WithWhatEachRepliesTo_AndAmountsFlagged()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.CommunityPolls.Add(new CommunityPoll { PollCode = "habits", Question = "Which habit stuck?", Category = "Goals" });
         await db.SaveChangesAsync();
         CommunityService service = CreateService(db);

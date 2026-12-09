@@ -24,14 +24,6 @@ public class CommunityPollTests
 
     private readonly FixedTimeProvider _clock = new(new DateTimeOffset(2026, 10, 29, 9, 0, 0, TimeSpan.Zero));
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"CommunityPoll_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private CommunityService CreateService(AppDbContext db) =>
         new(db, _clock, NullLogger<CommunityService>.Instance);
 
@@ -46,7 +38,7 @@ public class CommunityPollTests
     [Fact]
     public async Task CreatePoll_StoresItClosed_WithTrimmedDistinctOptionsInOrder_AndOffTheGuildHall()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
 
         CommunityPollAdminItemDto created = await service.CreatePollAsync(
@@ -64,7 +56,7 @@ public class CommunityPollTests
     [Fact]
     public async Task SetPollOpen_PutsThePollOnTheGuildHall_AndClosingTakesItOff()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityPollAdminItemDto created = await service.CreatePollAsync(ValidPoll());
 
@@ -82,7 +74,7 @@ public class CommunityPollTests
     [Fact]
     public async Task Vote_OnAClosedPoll_IsRejected()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityPollAdminItemDto created = await service.CreatePollAsync(ValidPoll());
         CommunityPoll poll = await db.CommunityPolls.Include(p => p.Options).SingleAsync(p => p.Id == created.Id);
@@ -96,7 +88,7 @@ public class CommunityPollTests
     [Fact]
     public async Task Results_AreHiddenUntilTheViewerVotes_ThenShownAsWholeSharesAddingUpTo100()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityPollAdminItemDto created = await service.CreatePollAsync(ValidPoll());
         await service.SetPollOpenAsync(created.Id, isOpen: true);

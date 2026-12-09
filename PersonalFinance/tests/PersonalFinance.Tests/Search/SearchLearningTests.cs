@@ -6,6 +6,7 @@ using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.DTOs.Search;
 using PersonalFinance.Tests.Learning;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.Search;
 
@@ -20,7 +21,7 @@ public class SearchLearningTests
     [Fact]
     public async Task Abbreviation_FindsItsTermEntry()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         SearchResultItemDto hit = Assert.Single((await CreateService(db).SearchAsync(UserId, "APR")).Learning);
 
@@ -35,7 +36,7 @@ public class SearchLearningTests
     [InlineData("diem tin dung", "credit-score")]
     public async Task VietnameseName_WithOrWithoutAccents_FindsItsTermEntry(string query, string slug)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         SearchResultsDto results = await CreateService(db).SearchAsync(UserId, query);
 
@@ -45,7 +46,7 @@ public class SearchLearningTests
     [Fact]
     public async Task InVietnamese_TheHitIsNamedInVietnamese_AndTheEnglishTermStillMatches()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         SearchResultItemDto hit = Assert.Single(
             (await CreateService(db).SearchAsync(UserId, "annual percentage", "vi")).Learning);
@@ -56,7 +57,7 @@ public class SearchLearningTests
     [Fact]
     public async Task LearningGroup_ComesAfterTheUsersOwnResults()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.Add(new SavingsGoal { UserId = UserId, Name = "Emergency fund top-up", TargetAmount = 1_000m });
         await db.SaveChangesAsync();
 
@@ -71,7 +72,7 @@ public class SearchLearningTests
     [Fact]
     public async Task QueryNamingNoTerm_AddsNothing()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.Add(new SavingsGoal { UserId = UserId, Name = "Car", TargetAmount = 1_000m });
         await db.SaveChangesAsync();
 
@@ -89,11 +90,6 @@ public class SearchLearningTests
     {
         Assert.Equal(folded, SearchService.Fold(text));
     }
-
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"SearchLearning_{Guid.NewGuid():N}")
-            .Options);
 
     private static SearchService CreateService(AppDbContext db) =>
         new(db, new BudgetDataSourceService(db), TimeProvider.System,

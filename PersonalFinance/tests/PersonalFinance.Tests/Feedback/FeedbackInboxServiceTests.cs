@@ -5,6 +5,7 @@ using PersonalFinance.ApiService.Infrastructure;
 using PersonalFinance.Data;
 using PersonalFinance.Shared.DTOs.Feedback;
 using PersonalFinance.Shared.Enums;
+using PersonalFinance.Tests.TestSupport;
 using FeedbackEntity = PersonalFinance.Data.Entities.Feedback;
 
 namespace PersonalFinance.Tests.Feedback;
@@ -15,14 +16,6 @@ namespace PersonalFinance.Tests.Feedback;
 public class FeedbackInboxServiceTests
 {
     private static readonly DateTime Monday = new(2026, 10, 19, 9, 0, 0, DateTimeKind.Utc);
-
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"FeedbackInbox_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
 
     private static FeedbackService CreateService(AppDbContext db) =>
         new(db, new RateLimiterService(5, TimeSpan.FromHours(1)), TimeProvider.System);
@@ -38,7 +31,7 @@ public class FeedbackInboxServiceTests
     [Fact]
     public async Task List_ShowsNewestFirst()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Feedback.AddRange(
             Feedback("oldest", Monday),
             Feedback("newest", Monday.AddDays(2)),
@@ -53,7 +46,7 @@ public class FeedbackInboxServiceTests
     [Fact]
     public async Task List_SentAtTheSameMoment_PutsTheLaterOneFirst()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Feedback.Add(Feedback("first sent", Monday));
         await db.SaveChangesAsync();
         db.Feedback.Add(Feedback("second sent", Monday));
@@ -67,7 +60,7 @@ public class FeedbackInboxServiceTests
     [Fact]
     public async Task List_LeavesOutSoftDeletedFeedback()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         FeedbackEntity deleted = Feedback("deleted", Monday);
         deleted.SoftDelete();
         db.Feedback.AddRange(deleted, Feedback("kept", Monday));
@@ -81,7 +74,7 @@ public class FeedbackInboxServiceTests
     [Fact]
     public async Task List_ShowsCategoryMessageAccountEmailPageStatusAndDate()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Users.Add(new IdentityUser { Id = "user-1", UserName = "ana@example.com", Email = "ana@example.com" });
         db.Feedback.Add(new FeedbackEntity
         {
@@ -107,7 +100,7 @@ public class FeedbackInboxServiceTests
     [Fact]
     public async Task List_FeedbackFromAnAccountThatNoLongerExists_IsStillListed_WithoutAnEmail()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Feedback.Add(Feedback("orphan", Monday, userId: "gone"));
         await db.SaveChangesAsync();
 
@@ -119,7 +112,7 @@ public class FeedbackInboxServiceTests
     [Fact]
     public async Task List_WhenThereIsNoFeedback_IsEmpty()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         Assert.Empty(await CreateService(db).ListAsync());
     }

@@ -20,7 +20,7 @@ public class DashboardReportingCurrencyTests
     [Fact]
     public async Task GoalsOverview_ConvertsEachGoalAtTheLatestRate_AndSumsOnce()
     {
-        await using AppDbContext db = CreateContext(Rate(25_800m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(25_800m));
         db.SavingsGoals.AddRange(
             new SavingsGoal { Id = 1, UserId = UserId, Name = "Car", TargetAmount = 200m, CurrentAmount = 100m },
             new SavingsGoal
@@ -43,7 +43,7 @@ public class DashboardReportingCurrencyTests
     [Fact]
     public async Task NetWorth_ConvertsItsInputsOnce_ThenProjectsInTheReportingCurrency()
     {
-        await using AppDbContext db = CreateContext(Rate(25_800m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(25_800m));
         db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = "vi", ReportingCurrency = "VND" });
         db.NetWorthParameters.Add(Parameters());
         await db.SaveChangesAsync();
@@ -61,7 +61,7 @@ public class DashboardReportingCurrencyTests
     [Fact]
     public async Task WithNoRate_FiguresStayInTheirOwnCurrency_AndTheCaptionSaysUnavailable()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = "vi", ReportingCurrency = "VND" });
         db.NetWorthParameters.Add(Parameters());
         await db.SaveChangesAsync();
@@ -92,17 +92,6 @@ public class DashboardReportingCurrencyTests
     private static Task<DashboardSummaryDto> SummaryAsync(AppDbContext db) =>
         new DashboardService(db, TestBudgetDataProviderFactory.Create(db), TestCurrencyConverter.Create(db, new FixedTimeProvider(Now)))
             .GetDashboardSummaryAsync(UserId);
-
-    private static AppDbContext CreateContext(params ExchangeRate[] rates)
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"DashboardCurrency_{Guid.NewGuid():N}")
-            .Options;
-        var db = new AppDbContext(options);
-        db.ExchangeRates.AddRange(rates);
-        db.SaveChanges();
-        return db;
-    }
 
     private static ExchangeRate Rate(decimal rate) => new()
     {
