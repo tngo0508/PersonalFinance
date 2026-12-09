@@ -1,7 +1,7 @@
-/* global PFI18n */
 /**
  * Shared JavaScript utilities for the Personal Finance application.
- * Provides common formatting, escaping, and parsing functions used across modules.
+ * Provides the escaping, parsing and antiforgery-token helpers used across modules. Money and number formatting
+ * lives in core/i18n.js (PFI18n), which knows the page culture and currency.
  */
 (function (global) {
     'use strict';
@@ -15,43 +15,6 @@
         return String(value === null || value === undefined ? '' : value)
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
-
-    /**
-     * Format a numeric value as a whole-unit US dollar string (no cents), in the page culture.
-     * @param {number} value - The numeric value to format.
-     * @returns {string} Formatted currency string (e.g., "$1,234,567"; "1.234.567 $" in vi-VN).
-     */
-    function formatCurrency (value) {
-        return PFI18n.formatMoney(value, 'USD', { whole: true });
-    }
-
-    /**
-     * Format a numeric value as a US dollar string with cents, in the page culture.
-     * @param {number} num - The numeric value to format.
-     * @returns {string} Formatted currency string (e.g., "$1,234.56"; "-$1,234.56").
-     */
-    function formatCurrencyCents (num) {
-        if (num === null || num === undefined || isNaN(num)) { return PFI18n.formatMoney(0, 'USD'); }
-        return PFI18n.formatMoney(Number(num), 'USD');
-    }
-
-    /**
-     * Format a numeric value as a compact US dollar string for small displays, in the page culture.
-     * @param {number} value - The numeric value to format.
-     * @returns {string} Compact currency string (e.g., "$1.2M", "$50K").
-     */
-    function formatCompactCurrency (value) {
-        return PFI18n.formatCompactMoney(value, 'USD');
-    }
-
-    /**
-     * Format a numeric value as a compact US dollar string with sign support, in the page culture.
-     * @param {number} val - The numeric value to format.
-     * @returns {string} Compact currency string with sign (e.g., "-$1.2M").
-     */
-    function formatCompactCurrencySigned (val) {
-        return PFI18n.formatCompactMoney(val, 'USD');
     }
 
     /**
@@ -85,10 +48,6 @@
     global.PFUtils = {
         getAntiForgeryToken: getAntiForgeryToken,
         escapeHtml: escapeHtml,
-        formatCurrency: formatCurrency,
-        formatCurrencyCents: formatCurrencyCents,
-        formatCompactCurrency: formatCompactCurrency,
-        formatCompactCurrencySigned: formatCompactCurrencySigned,
         safeParseFloat: safeParseFloat
     };
 

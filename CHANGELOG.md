@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [17.15.1] - 2026-12-09
+
+### Changed
+
+- **Readability pass, first slices**: comments and small clean-ups that make the start-up and the request path easier to follow, with no change in behaviour.
+  - `AppHost.cs`, `ServiceDefaults/Extensions.cs`, both `Program.cs` files, `UserIdForwardingHandler` and `XUserIdAuthenticationHandler` now explain the start-up order, the request pipeline and how an Account reaches ApiService.
+  - `IAdminService`, `AdminService`, `BrevoEmailSender` and `BrevoOptions` gained XML documentation.
+  - The five classes that used primary constructors (`ApiErrorException`, `ApiErrorExceptionFilter` and three private helper classes) use ordinary constructors, as the coding standard asks.
+  - One type per file: `IBudgetMonthReader.cs` and `ISpreadsheetAnalysisService.cs` are split so `IBudgetDataProvider`, the budget month data types and the analysis result types can be found by file name; `IdentityEmailSender` has its own file.
+  - The last `#region` is gone, and the "failed but not cancelled" catch filters in `LearningController` and `CurrencyConverterController` are parenthesised like the other controllers'.
+  - Stale comments corrected: Budget Planner amounts are no longer described as dollars, and the category colour fallback is no longer called deterministic.
+
+### Removed
+
+- **Dead code**: `DatabasePathHelper` (left over from the SQLite era, no callers), four unused US-dollar formatters in `core/utils.js`, and the empty `core/site.js` template stub that every page loaded.
+
+### Fixed
+
+- **Lint warnings in `core/sidebar.js`**: `npm run lint` is clean again.
+
 ## [17.15.0] - 2026-11-03
 
 ### Added
