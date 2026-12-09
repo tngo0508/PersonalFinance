@@ -23,7 +23,44 @@ internal sealed class DataExportService : IDataExportService
     /// <inheritdoc />
     public async Task<DataExportDto> ExportAsync(string userId, CancellationToken cancellationToken = default)
     {
-        List<DataExportConsentDto> consents = await _db.UserConsents.AsNoTracking()
+        // Consents come first: the Account section dates the Account by its first consent.
+        List<DataExportConsentDto> consents = await ConsentsAsync(userId, cancellationToken);
+
+        var export = new DataExportDto
+        {
+            ExportedAtUtc = _timeProvider.GetUtcNow().UtcDateTime,
+            Account = await AccountAsync(userId, consents, cancellationToken),
+            Consents = consents
+        };
+
+        // One query per section, run one after another: a DbContext cannot run two queries at once.
+        export.NetWorthParameters = await NetWorthParametersAsync(userId, cancellationToken);
+        export.BudgetAllocations = await BudgetAllocationsAsync(userId, cancellationToken);
+        await AddPreferencesAsync(export, userId, cancellationToken);
+        export.BudgetCategories = await BudgetCategoriesAsync(userId, cancellationToken);
+        export.BudgetMonthLines = await BudgetMonthLinesQuery(userId).ToListAsync(cancellationToken);
+        export.BudgetTransactions = await BudgetTransactionsQuery(userId).ToListAsync(cancellationToken);
+        export.GoogleDriveConnections = await GoogleDriveConnectionsAsync(userId, cancellationToken);
+        export.SpreadsheetMonths = await SpreadsheetMonthsAsync(userId, cancellationToken);
+        export.SpreadsheetTransactions = await SpreadsheetTransactionsAsync(userId, cancellationToken);
+        export.SavingsGoals = await SavingsGoalsAsync(userId, cancellationToken);
+        export.SavedArticles = await SavedArticlesAsync(userId, cancellationToken);
+        export.PriorityWalks = await PriorityWalksAsync(userId, cancellationToken);
+        export.InvestmentScenarios = await InvestmentScenariosAsync(userId, cancellationToken);
+        export.Community = await CommunityAsync(userId, cancellationToken);
+        export.Feedback = await FeedbackAsync(userId, cancellationToken);
+        export.Notifications = await NotificationsAsync(userId, cancellationToken);
+        export.AiUsage = await AiUsageAsync(userId, cancellationToken);
+        export.LessonCompletions = await LessonCompletionsAsync(userId, cancellationToken);
+        export.ReviewCards = await ReviewCardsAsync(userId, cancellationToken);
+
+        return export;
+    }
+
+    /// <summary>Every consent the Account recorded, oldest first.</summary>
+    private async Task<List<DataExportConsentDto>> ConsentsAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.UserConsents.AsNoTracking()
             .Where(c => c.UserId == userId)
             .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
             .Select(c => new DataExportConsentDto
@@ -35,15 +72,12 @@ internal sealed class DataExportService : IDataExportService
                 CreatedAtUtc = c.CreatedAt
             })
             .ToListAsync(cancellationToken);
+    }
 
-        var export = new DataExportDto
-        {
-            ExportedAtUtc = _timeProvider.GetUtcNow().UtcDateTime,
-            Account = await AccountAsync(userId, consents, cancellationToken),
-            Consents = consents
-        };
-
-        export.NetWorthParameters = await _db.NetWorthParameters.AsNoTracking()
+    /// <summary>The saved Net Worth calculator inputs.</summary>
+    private async Task<List<DataExportNetWorthDto>> NetWorthParametersAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.NetWorthParameters.AsNoTracking()
             .Where(p => p.UserId == userId)
             .OrderBy(p => p.Id)
             .Select(p => new DataExportNetWorthDto
@@ -61,8 +95,12 @@ internal sealed class DataExportService : IDataExportService
                 UpdatedAtUtc = p.UpdatedAtUtc
             })
             .ToListAsync(cancellationToken);
+    }
 
-        export.BudgetAllocations = await _db.UserBudgetAllocations.AsNoTracking()
+    /// <summary>The Budget page's allocations, one row per period.</summary>
+    private async Task<List<DataExportBudgetAllocationDto>> BudgetAllocationsAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.UserBudgetAllocations.AsNoTracking()
             .Where(a => a.UserId == userId)
             .OrderBy(a => a.Period).ThenBy(a => a.Id)
             .Select(a => new DataExportBudgetAllocationDto
@@ -82,13 +120,21 @@ internal sealed class DataExportService : IDataExportService
                 UpdatedAtUtc = a.UpdatedAtUtc
             })
             .ToListAsync(cancellationToken);
+    }
 
+    /// <summary>
+    /// The Account's settings: its Budget data source, language and whether the dashboard shows the Journey. Each is
+    /// left null when the Account never saved one.
+    /// </summary>
+    private async Task AddPreferencesAsync(DataExportDto export, string userId, CancellationToken cancellationToken)
+    {
         BudgetDataSource? source = await _db.UserBudgetSourcePreferences.AsNoTracking()
             .Where(p => p.UserId == userId)
             .OrderByDescending(p => p.Id)
             .Select(p => (Shared.Enums.BudgetDataSource?)p.Source)
             .FirstOrDefaultAsync(cancellationToken);
         export.BudgetDataSource = source?.ToString();
+
         var preference = await _db.UserPreferences.AsNoTracking()
             .Where(p => p.UserId == userId)
             .OrderByDescending(p => p.Id)
@@ -96,8 +142,12 @@ internal sealed class DataExportService : IDataExportService
             .FirstOrDefaultAsync(cancellationToken);
         export.Language = preference?.Language;
         export.ShowJourneyOnDashboard = preference?.ShowJourneyOnDashboard;
+    }
 
-        export.BudgetCategories = (await _db.BudgetCategories.AsNoTracking()
+    /// <summary>Live Budget Tracker categories in display order. <c>Kind</c> is an enum, so its name is taken in memory after the query.</summary>
+    private async Task<List<DataExportBudgetCategoryDto>> BudgetCategoriesAsync(string userId, CancellationToken cancellationToken)
+    {
+        return (await _db.BudgetCategories.AsNoTracking()
                 .Where(c => c.UserId == userId)
                 .OrderBy(c => c.SortOrder).ThenBy(c => c.Id)
                 .Select(c => new { c.Id, c.Name, c.Kind, c.SortOrder })
@@ -105,11 +155,12 @@ internal sealed class DataExportService : IDataExportService
             .Select(c => new DataExportBudgetCategoryDto
             { Id = c.Id, Name = c.Name, Kind = c.Kind.ToString(), SortOrder = c.SortOrder })
             .ToList();
+    }
 
-        export.BudgetMonthLines = await BudgetMonthLinesQuery(userId).ToListAsync(cancellationToken);
-        export.BudgetTransactions = await BudgetTransactionsQuery(userId).ToListAsync(cancellationToken);
-
-        export.GoogleDriveConnections = await _db.GoogleDriveConnections.AsNoTracking()
+    /// <summary>Google Drive connections, without the API key.</summary>
+    private async Task<List<DataExportDriveConnectionDto>> GoogleDriveConnectionsAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.GoogleDriveConnections.AsNoTracking()
             .Where(c => c.UserId == userId)
             .OrderBy(c => c.CreatedAtUtc).ThenBy(c => c.Id)
             .Select(c => new DataExportDriveConnectionDto
@@ -121,8 +172,12 @@ internal sealed class DataExportService : IDataExportService
                 LastSyncedAtUtc = c.LastSyncedAtUtc
             })
             .ToListAsync(cancellationToken);
+    }
 
-        export.SpreadsheetMonths = await _db.SpreadsheetBudgetSnapshots.AsNoTracking()
+    /// <summary>Monthly totals read from the Account's budget spreadsheets.</summary>
+    private async Task<List<DataExportSpreadsheetMonthDto>> SpreadsheetMonthsAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.SpreadsheetBudgetSnapshots.AsNoTracking()
             .Where(s => s.UserId == userId)
             .OrderBy(s => s.Year).ThenBy(s => s.MonthNumber).ThenBy(s => s.Id)
             .Select(s => new DataExportSpreadsheetMonthDto
@@ -139,8 +194,12 @@ internal sealed class DataExportService : IDataExportService
                 SyncedAtUtc = s.SyncedAtUtc
             })
             .ToListAsync(cancellationToken);
+    }
 
-        export.SpreadsheetTransactions = await _db.SpreadsheetTransactionRecords.AsNoTracking()
+    /// <summary>Transactions read from the Account's budget spreadsheets.</summary>
+    private async Task<List<DataExportSpreadsheetTransactionDto>> SpreadsheetTransactionsAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.SpreadsheetTransactionRecords.AsNoTracking()
             .Where(t => t.UserId == userId)
             .OrderBy(t => t.Date).ThenBy(t => t.Id)
             .Select(t => new DataExportSpreadsheetTransactionDto
@@ -152,8 +211,12 @@ internal sealed class DataExportService : IDataExportService
                 Type = t.Type
             })
             .ToListAsync(cancellationToken);
+    }
 
-        export.SavingsGoals = await _db.SavingsGoals.AsNoTracking()
+    /// <summary>Savings Goals, each with its Contributions in date order.</summary>
+    private async Task<List<DataExportSavingsGoalDto>> SavingsGoalsAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.SavingsGoals.AsNoTracking()
             .Where(g => g.UserId == userId)
             .OrderBy(g => g.CreatedAt).ThenBy(g => g.Id)
             .Select(g => new DataExportSavingsGoalDto
@@ -178,8 +241,12 @@ internal sealed class DataExportService : IDataExportService
                     .ToList()
             })
             .ToListAsync(cancellationToken);
+    }
 
-        export.SavedArticles = await _db.SavedArticles.AsNoTracking()
+    /// <summary>Saved Finance News articles, oldest first.</summary>
+    private async Task<List<DataExportSavedArticleDto>> SavedArticlesAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.SavedArticles.AsNoTracking()
             .Where(a => a.UserId == userId)
             .OrderBy(a => a.SavedAtUtc).ThenBy(a => a.Id)
             .Select(a => new DataExportSavedArticleDto
@@ -192,8 +259,12 @@ internal sealed class DataExportService : IDataExportService
                 SavedAtUtc = a.SavedAtUtc
             })
             .ToListAsync(cancellationToken);
+    }
 
-        export.PriorityWalks = await _db.PriorityWalks.AsNoTracking()
+    /// <summary>Saved Money Priorities walks, oldest first.</summary>
+    private async Task<List<DataExportPriorityWalkDto>> PriorityWalksAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.PriorityWalks.AsNoTracking()
             .Where(w => w.UserId == userId)
             .OrderBy(w => w.CreatedAt).ThenBy(w => w.Id)
             .Select(w => new DataExportPriorityWalkDto
@@ -217,8 +288,12 @@ internal sealed class DataExportService : IDataExportService
                 CreatedAtUtc = w.CreatedAt
             })
             .ToListAsync(cancellationToken);
+    }
 
-        export.InvestmentScenarios = (await _db.InvestmentScenarios.AsNoTracking()
+    /// <summary>Saved Investment Calculator scenarios. The enums become their names in memory after the query.</summary>
+    private async Task<List<DataExportInvestmentScenarioDto>> InvestmentScenariosAsync(string userId, CancellationToken cancellationToken)
+    {
+        return (await _db.InvestmentScenarios.AsNoTracking()
                 .Where(s => s.UserId == userId)
                 .OrderBy(s => s.CreatedAt).ThenBy(s => s.Id)
                 .ToListAsync(cancellationToken))
@@ -243,10 +318,12 @@ internal sealed class DataExportService : IDataExportService
                 UpdatedAtUtc = s.UpdatedAt
             })
             .ToList();
+    }
 
-        export.Community = await CommunityAsync(userId, cancellationToken);
-
-        export.Feedback = (await _db.Feedback.AsNoTracking()
+    /// <summary>Feedback the Account sent. The enums become their names in memory after the query.</summary>
+    private async Task<List<DataExportFeedbackDto>> FeedbackAsync(string userId, CancellationToken cancellationToken)
+    {
+        return (await _db.Feedback.AsNoTracking()
                 .Where(f => f.UserId == userId)
                 .OrderBy(f => f.CreatedAt).ThenBy(f => f.Id)
                 .Select(f => new { f.Category, f.Message, f.PageUrl, f.Status, f.CreatedAt })
@@ -260,8 +337,12 @@ internal sealed class DataExportService : IDataExportService
                 CreatedAtUtc = f.CreatedAt
             })
             .ToList();
+    }
 
-        export.Notifications = (await _db.Notifications.AsNoTracking()
+    /// <summary>The Account's Notifications. <c>Type</c> becomes its name in memory after the query.</summary>
+    private async Task<List<DataExportNotificationDto>> NotificationsAsync(string userId, CancellationToken cancellationToken)
+    {
+        return (await _db.Notifications.AsNoTracking()
                 .Where(n => n.UserId == userId)
                 .OrderBy(n => n.CreatedAt).ThenBy(n => n.Id)
                 .Select(n => new { n.Type, n.Title, n.Message, n.IsRead, n.CreatedAt })
@@ -275,8 +356,12 @@ internal sealed class DataExportService : IDataExportService
                 CreatedAtUtc = n.CreatedAt
             })
             .ToList();
+    }
 
-        export.AiUsage = await _db.AiUsageRecords.AsNoTracking()
+    /// <summary>AI usage records. This entity has no global soft-delete filter, so deleted rows are excluded here.</summary>
+    private async Task<List<DataExportAiUsageDto>> AiUsageAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.AiUsageRecords.AsNoTracking()
             .Where(r => r.UserId == userId && !r.IsDeleted)
             .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id)
             .Select(r => new DataExportAiUsageDto
@@ -288,8 +373,12 @@ internal sealed class DataExportService : IDataExportService
                 CreatedAtUtc = r.CreatedAt
             })
             .ToListAsync(cancellationToken);
+    }
 
-        export.LessonCompletions = await _db.LessonCompletions.AsNoTracking()
+    /// <summary>Atelier Lessons the Account finished, oldest first.</summary>
+    private async Task<List<DataExportLessonCompletionDto>> LessonCompletionsAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.LessonCompletions.AsNoTracking()
             .Where(c => c.UserId == userId)
             .OrderBy(c => c.FinishedAt).ThenBy(c => c.Id)
             .Select(c => new DataExportLessonCompletionDto
@@ -299,8 +388,12 @@ internal sealed class DataExportService : IDataExportService
                 TimeZone = c.TimeZoneId
             })
             .ToListAsync(cancellationToken);
+    }
 
-        export.ReviewCards = await _db.ReviewCardStates.AsNoTracking()
+    /// <summary>The Account's Review card states, by Term.</summary>
+    private async Task<List<DataExportReviewCardDto>> ReviewCardsAsync(string userId, CancellationToken cancellationToken)
+    {
+        return await _db.ReviewCardStates.AsNoTracking()
             .Where(s => s.UserId == userId)
             .OrderBy(s => s.TermSlug).ThenBy(s => s.Id)
             .Select(s => new DataExportReviewCardDto
@@ -311,8 +404,6 @@ internal sealed class DataExportService : IDataExportService
                 LastShownAtUtc = s.LastShownAt
             })
             .ToListAsync(cancellationToken);
-
-        return export;
     }
 
     /// <summary>
