@@ -86,9 +86,9 @@ try
                 options.SaveTokens = true;
                 options.Scope.Add("profile");
                 options.Scope.Add("email");
-                options.ClaimActions.MapJsonKey("urn:google:picture", "picture", "url");
-                options.ClaimActions.MapJsonKey("urn:google:locale", "locale", "string");
-                options.ClaimActions.MapJsonKey("urn:google:verified_email", "email_verified", "bool");
+                options.ClaimActions.MapJsonKey(GoogleClaimTypes.Picture, "picture", "url");
+                options.ClaimActions.MapJsonKey(GoogleClaimTypes.Locale, "locale", "string");
+                options.ClaimActions.MapJsonKey(GoogleClaimTypes.VerifiedEmail, "email_verified", "bool");
             });
     }
 
