@@ -109,7 +109,7 @@ public class CurrencyConverterController : Controller
             return BadRequest(Errors(FieldMessages(ex)));
         }
         // The page aborts a quote in flight whenever the inputs change: that cancellation propagates, it is not a failure.
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException
+        catch (Exception ex) when (ex is (ApiException or HttpRequestException or TaskCanceledException)
                                    && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Currency conversion quote failed.");

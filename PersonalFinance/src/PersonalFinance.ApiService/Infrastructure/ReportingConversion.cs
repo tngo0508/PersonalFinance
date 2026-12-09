@@ -211,9 +211,14 @@ public sealed class ReportingConversion
     private static bool IsBase(string currencyCode) =>
         string.Equals(currencyCode, ExchangeRateCache.BaseCurrency, StringComparison.Ordinal);
 
-    private sealed class RateUse(string quote)
+    private sealed class RateUse
     {
-        public string Quote { get; } = quote;
+        public RateUse(string quote)
+        {
+            Quote = quote;
+        }
+
+        public string Quote { get; }
         public DateOnly Date { get; set; }
         public decimal Rate { get; set; }
         public bool IsStale { get; set; }

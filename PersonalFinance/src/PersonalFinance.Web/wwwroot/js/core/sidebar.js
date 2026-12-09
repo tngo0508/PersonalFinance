@@ -52,7 +52,7 @@
 
             // Desktop toggle
             if (toggleBtn) {
-                toggleBtn.addEventListener('click', function () {
+                toggleBtn.addEventListener('click', () => {
                     const isCollapsed = sidebar.classList.toggle('collapsed');
                     document.documentElement.classList.toggle('sidebar-collapsed', isCollapsed);
                     localStorage.setItem(STORAGE_KEY, isCollapsed.toString());
@@ -62,7 +62,7 @@
 
             // Mobile menu toggle
             if (mobileToggle) {
-                mobileToggle.addEventListener('click', function () {
+                mobileToggle.addEventListener('click', () => {
                     const isOpen = sidebar.classList.toggle('mobile-open');
                     if (overlay) {
                         overlay.classList.toggle('show', isOpen);
@@ -84,13 +84,13 @@
 
             // Close mobile sidebar on overlay click
             if (overlay) {
-                overlay.addEventListener('click', function () {
+                overlay.addEventListener('click', () => {
                     closeMobileSidebar();
                 });
             }
 
             // Keyboard accessibility (Escape key closes mobile sidebar)
-            document.addEventListener('keydown', function (e) {
+            document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape' || e.key === 'Esc') {
                     if (sidebar.classList.contains('mobile-open')) {
                         closeMobileSidebar();
@@ -113,7 +113,7 @@
             const currentPath = window.location.pathname.toLowerCase();
             const links = document.querySelectorAll('.sidebar-link');
 
-            links.forEach(function (link) {
+            links.forEach((link) => {
                 const href = link.getAttribute('href');
                 if (!href) {
                     return;
@@ -132,7 +132,7 @@
 
             // Also highlight bottom nav on mobile
             const bottomLinks = document.querySelectorAll('.bottom-nav-item');
-            bottomLinks.forEach(function (link) {
+            bottomLinks.forEach((link) => {
                 const href = link.getAttribute('href');
                 if (!href) {
                     return;
@@ -162,7 +162,7 @@
             // Match only if the current path starts with the href followed by a '/' or ends there.
             // e.g., /Budget matches /Budget but NOT /BudgetTracker.
             // /Budget/123 matches /Budget.
-            return currentPath.startsWith(href + '/');
+            return currentPath.startsWith(`${href}/`);
         }
 
         return {

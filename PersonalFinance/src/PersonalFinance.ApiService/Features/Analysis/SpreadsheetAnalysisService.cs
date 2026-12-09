@@ -552,8 +552,6 @@ internal sealed class SpreadsheetAnalysisService : ISpreadsheetAnalysisService
         }
     }
 
-    #region Private Helper Methods
-
     private async Task<int> GetCurrentMonthForVelocityAsync(string userId, int year,
         CancellationToken cancellationToken)
     {
@@ -670,7 +668,6 @@ internal sealed class SpreadsheetAnalysisService : ISpreadsheetAnalysisService
         return "Within Budget";
     }
 
-    #endregion
 }
 
 /// <summary>

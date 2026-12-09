@@ -59,7 +59,7 @@ public sealed class LearningController : Controller
                 ShowOnDashboard = journey?.ShowOnDashboard ?? false
             });
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException
+        catch (Exception ex) when (ex is (ApiException or HttpRequestException or TaskCanceledException)
                                        && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Failed to load the Library; rendering the Unavailable State instead.");
@@ -86,7 +86,7 @@ public sealed class LearningController : Controller
         {
             return NotFound();
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException
+        catch (Exception ex) when (ex is (ApiException or HttpRequestException or TaskCanceledException)
                                        && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Failed to load a Term Entry; rendering the Unavailable State instead.");
@@ -122,7 +122,7 @@ public sealed class LearningController : Controller
         {
             return NotFound();
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException
+        catch (Exception ex) when (ex is (ApiException or HttpRequestException or TaskCanceledException)
                                        && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Failed to load a Lesson; rendering the Unavailable State instead.");
@@ -167,7 +167,7 @@ public sealed class LearningController : Controller
         {
             await _learningApi.SetShowOnDashboardAsync(new ShowOnDashboardRequest { Show = show }, cancellationToken);
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException
+        catch (Exception ex) when (ex is (ApiException or HttpRequestException or TaskCanceledException)
                                        && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Failed to save the Atelier Dashboard preference; it stays as it was.");
@@ -213,7 +213,7 @@ public sealed class LearningController : Controller
             LearningLibraryDto library = await _learningApi.GetLibraryAsync(AppLanguages.Default, cancellationToken);
             termSlugs = library.Topics.SelectMany(t => t.Terms).Select(t => t.Slug);
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException
+        catch (Exception ex) when (ex is (ApiException or HttpRequestException or TaskCanceledException)
                                        && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Failed to load the Library for the sitemap; listing no Term Entries.");
@@ -245,7 +245,7 @@ public sealed class LearningController : Controller
         {
             return (await _learningApi.GetReviewAsync(language, cancellationToken)).Cards;
         }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException
+        catch (Exception ex) when (ex is (ApiException or HttpRequestException or TaskCanceledException)
                                        && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Failed to load the Review; opening the Lesson without it.");

@@ -10,7 +10,7 @@ using Microsoft.Extensions.Primitives;
 namespace PersonalFinance.ApiService.Infrastructure;
 
 /// <summary>
-///     Authentication scheme name for the X-User-Id header-based internal authentication.
+///     Names used by <see cref="XUserIdAuthenticationHandler" />: the scheme, and the shared-secret header and setting.
 /// </summary>
 public static class XUserIdAuthenticationDefaults
 {
@@ -24,12 +24,25 @@ public static class XUserIdAuthenticationDefaults
 }
 
 /// <summary>
-///     Authentication handler that treats the <c>X-User-Id</c> header as a valid authentication credential.
-///     This allows internal service-to-service calls from the Web proxy to satisfy <c>[Authorize]</c> requirements
-///     without requiring a separate JWT or cookie-based authentication layer.
+///     ApiService's only authentication scheme. Web signs the user in with a cookie, then calls ApiService with two
+///     headers added by Web's <c>UserIdForwardingHandler</c>: <c>X-User-Id</c> (the Account id) and
+///     <c>X-Internal-Key</c> (the shared secret that proves the caller is Web). This handler turns those headers into
+///     the <see cref="ClaimsPrincipal" /> that <c>[Authorize]</c> and <c>User.GetUserId()</c> read.
 /// </summary>
+/// <remarks>
+///     The three outcomes:
+///     <list type="number">
+///         <item>No <c>X-User-Id</c> header (a signed-out visitor): not authenticated, so <c>[Authorize]</c> answers 401.</item>
+///         <item>A shared secret is configured and the request's <c>X-Internal-Key</c> does not match it: not
+///         authenticated, and a warning is logged.</item>
+///         <item>Otherwise: authenticated as that Account, with its Roles loaded from the Identity tables.</item>
+///     </list>
+///     See "Identity" in <c>docs/ARCHITECTURE.md</c> and ADR 0004.
+/// </remarks>
 public class XUserIdAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
+    private const string UserIdHeader = "X-User-Id";
+
     private readonly ILogger<XUserIdAuthenticationHandler> _logger;
 
     public XUserIdAuthenticationHandler(
@@ -44,11 +57,16 @@ public class XUserIdAuthenticationHandler : AuthenticationHandler<Authentication
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        // If the X-User-Id header is not present, return no result so the next handler can try
-        if (!Request.Headers.TryGetValue("X-User-Id", out StringValues userIdValues) ||
+        // Outcome 1: no Account id was forwarded. NoResult means "not authenticated" (there is no other scheme to
+        // try), so an [Authorize] endpoint answers 401 and an [AllowAnonymous] one still runs.
+        if (!Request.Headers.TryGetValue(UserIdHeader, out StringValues userIdValues) ||
             string.IsNullOrEmpty(userIdValues))
+        {
             return AuthenticateResult.NoResult();
+        }
 
+        // Outcome 2: the shared secret is checked whenever one is configured.
+        // FixedTimeEquals compares in constant time, so response timing does not leak how much of the key matched.
         string? configuredKey = Context.RequestServices.GetService<IConfiguration>()?[XUserIdAuthenticationDefaults.InternalKeyConfig];
         bool keyConfigured = !string.IsNullOrEmpty(configuredKey);
         if (keyConfigured)
@@ -62,6 +80,7 @@ public class XUserIdAuthenticationHandler : AuthenticationHandler<Authentication
             }
         }
 
+        // Outcome 3: build the principal for this Account.
         string userId = userIdValues.First() ?? string.Empty;
         var claims = new List<Claim>
         {

@@ -10,14 +10,25 @@ using OpenTelemetry.Trace;
 
 namespace Microsoft.Extensions.Hosting;
 
-// Adds common Aspire services: service discovery, resilience, health checks, and OpenTelemetry.
-// This project should be referenced by each service project in your solution.
-// To learn more about using this project, see https://aka.ms/dotnet/aspire/service-defaults
+/// <summary>
+/// The platform set-up that Web and ApiService share: OpenTelemetry, health checks, service discovery and HttpClient
+/// resilience. Each app's <c>Program.cs</c> calls <see cref="AddServiceDefaults{TBuilder}"/> while building its
+/// services and <see cref="MapDefaultEndpoints"/> once the app is built.
+/// </summary>
+/// <remarks>
+/// This is the standard .NET Aspire "service defaults" file (https://aka.ms/dotnet/aspire/service-defaults). It sits
+/// in the <c>Microsoft.Extensions.Hosting</c> namespace on purpose, so the extension methods are found without an
+/// extra <c>using</c>.
+/// </remarks>
 public static class Extensions
 {
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
 
+    /// <summary>
+    /// Adds everything below in one call: telemetry, the liveness check, service discovery, and retry/timeout
+    /// handling on every <see cref="HttpClient"/> the app creates (including Web's Refit clients).
+    /// </summary>
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         builder.ConfigureOpenTelemetry();
@@ -28,16 +39,20 @@ public static class Extensions
 
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
-            // Turn on resilience by default
+            // Retries, timeouts and a circuit breaker for outgoing calls.
             http.AddStandardResilienceHandler();
 
-            // Turn on service discovery by default
+            // Lets a client use a logical address such as "https+http://apiservice" instead of a host and port.
             http.AddServiceDiscovery();
         });
 
         return builder;
     }
 
+    /// <summary>
+    /// Sends logs, metrics and traces through OpenTelemetry. Requests to the health endpoints are left out of the
+    /// traces, because a probe every few seconds would bury the real requests.
+    /// </summary>
     public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         builder.Logging.AddOpenTelemetry(logging =>
@@ -70,6 +85,10 @@ public static class Extensions
         return builder;
     }
 
+    /// <summary>
+    /// Exports the telemetry over OTLP, only when <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> is set. The Aspire AppHost sets
+    /// it locally (the dashboard is the receiver); without it the telemetry is collected but sent nowhere.
+    /// </summary>
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         bool useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
@@ -82,6 +101,9 @@ public static class Extensions
         return builder;
     }
 
+    /// <summary>
+    /// Registers the "self" health check, tagged "live": it passes whenever the process can answer a request.
+    /// </summary>
     public static TBuilder AddDefaultHealthChecks<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         builder.Services.AddHealthChecks()
@@ -91,6 +113,11 @@ public static class Extensions
         return builder;
     }
 
+    /// <summary>
+    /// Maps the two anonymous probe endpoints: <c>/health</c> (every health check must pass: ready for traffic) and
+    /// <c>/alive</c> (only the checks tagged "live": the process is running). They exist for container probes
+    /// and monitoring, not for users.
+    /// </summary>
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
         // Adding health checks endpoints to applications in non-development environments has security implications.

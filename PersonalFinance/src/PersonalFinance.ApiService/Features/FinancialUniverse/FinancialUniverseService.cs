@@ -293,20 +293,29 @@ internal sealed class FinancialUniverseService : IFinancialUniverseService
     private static string GoalCurrency(SavingsGoalResponseDto goal) => SupportedCurrencies.CodeOrDefault(goal.CurrencyCode);
 
     /// <summary>Appends nodes and edges in call order, which is the graph's rank and display order.</summary>
-    private sealed class GraphBuilder(FinancialUniverseGraphDto graph, string reportingCurrency)
+    private sealed class GraphBuilder
     {
+        private readonly FinancialUniverseGraphDto _graph;
+        private readonly string _reportingCurrency;
+
+        public GraphBuilder(FinancialUniverseGraphDto graph, string reportingCurrency)
+        {
+            _graph = graph;
+            _reportingCurrency = reportingCurrency;
+        }
+
         public void Node(string id, FinancialUniverseNodeKind kind, FinancialUniverseLinkTarget target, string? name,
             decimal? amount, decimal? secondaryAmount = null, decimal? nativeAmount = null, string? nativeCurrency = null,
             int? sourceId = null, int? colorSlot = null)
         {
-            graph.Nodes.Add(new FinancialUniverseNodeDto
+            _graph.Nodes.Add(new FinancialUniverseNodeDto
             {
                 Id = id,
                 Kind = kind,
                 Name = name,
                 Amount = amount,
                 SecondaryAmount = secondaryAmount,
-                CurrencyCode = reportingCurrency,
+                CurrencyCode = _reportingCurrency,
                 NativeAmount = nativeAmount,
                 NativeCurrencyCode = nativeAmount is null ? null : nativeCurrency,
                 SourceId = sourceId,
@@ -319,11 +328,11 @@ internal sealed class FinancialUniverseService : IFinancialUniverseService
         public string Placeholder(FinancialUniverseNodeKind standsFor, FinancialUniverseLinkTarget target)
         {
             string id = $"placeholder-{standsFor.ToString().ToLowerInvariant()}";
-            graph.Nodes.Add(new FinancialUniverseNodeDto
+            _graph.Nodes.Add(new FinancialUniverseNodeDto
             {
                 Id = id,
                 Kind = FinancialUniverseNodeKind.Placeholder,
-                CurrencyCode = reportingCurrency,
+                CurrencyCode = _reportingCurrency,
                 LinkTarget = target,
                 PlaceholderFor = standsFor
             });
@@ -331,7 +340,7 @@ internal sealed class FinancialUniverseService : IFinancialUniverseService
         }
 
         public void Edge(string sourceId, string targetId, decimal? weight) =>
-            graph.Edges.Add(new FinancialUniverseEdgeDto { SourceId = sourceId, TargetId = targetId, Weight = weight });
+            _graph.Edges.Add(new FinancialUniverseEdgeDto { SourceId = sourceId, TargetId = targetId, Weight = weight });
 
         /// <summary>An unweighted edge from <paramref name="sourceId"/>, when there is such a node.</summary>
         public void RelationshipFrom(string? sourceId, string targetId)

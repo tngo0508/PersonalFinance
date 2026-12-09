@@ -14,6 +14,10 @@ using PersonalFinance.Web.Infrastructure.Localization;
 using PersonalFinance.Web.Services;
 using Serilog;
 
+// Web: the MVC frontend. It renders pages, owns sign-in (ASP.NET Core Identity) and reads feature data from ApiService
+// over HTTP. This file is the whole start-up, top to bottom: register services, build the app, order the request
+// pipeline, run. A request's path through the app is drawn in docs/ARCHITECTURE.md ("Request flow").
+
 // Console logging until the host is built, so startup and DI failures are captured.
 Log.Logger = LoggingExtensions.CreateBootstrapLogger();
 
@@ -109,12 +113,12 @@ try
     // IEmailSender<IdentityUser> replaces Identity UI's English-only default.
     builder.Services.AddScoped<IUserPreferenceService, UserPreferenceService>();
     builder.Services.AddScoped<IAccountEmailService, AccountEmailService>();
+    builder.Services.AddScoped<IEmailSender<IdentityUser>, IdentityEmailSender>();
     // Whether the Library has Published Term Entries, which shows the "Learning" nav entry (cached: every page asks).
     builder.Services.AddMemoryCache();
     builder.Services.AddScoped<ILearningLibraryStatus, LearningLibraryStatus>();
     // The Research snapshots read from ApiService, kept for 10 minutes so a page view does not refetch them.
     builder.Services.AddSingleton<IResearchSnapshotCache, ResearchSnapshotCache>();
-    builder.Services.AddScoped<IEmailSender<IdentityUser>, IdentityEmailSender>();
 
     // The clock, injected so tests can fix the time (CODING_STANDARDS "Async and time").
     builder.Services.AddSingleton(TimeProvider.System);
@@ -147,29 +151,32 @@ try
     WebApplication app = builder.Build();
     applicationStopping = app.Lifetime.ApplicationStopping;
 
-    app.UseSerilogRequestLogging();
-    app.MapDefaultEndpoints();
+    // The request pipeline. Each request passes through these in the order written, so the order matters.
+    app.UseSerilogRequestLogging(); // one log line per request, with status code and duration
+    app.MapDefaultEndpoints(); // /health and /alive (ServiceDefaults)
 
+    // Outside Development an unhandled exception becomes a generic error response, never a stack trace.
     if (!app.Environment.IsDevelopment())
     {
         app.UseExceptionHandler();
         app.UseHsts();
     }
 
-    app.UseForwardedHeaders();
-    app.UseHttpsRedirection();
-    app.UseRequestLocalization();
+    app.UseForwardedHeaders(); // first: restores the real scheme and client IP behind the proxy
+    app.UseHttpsRedirection(); // after forwarded headers, or an already-HTTPS request would be redirected again
+    app.UseRequestLocalization(); // sets the culture before any controller or view formats text
     app.UseRouting();
 
-    app.UseAuthentication();
-    app.UseAuthorization();
-    app.MapStaticAssets();
+    app.UseAuthentication(); // reads the Identity cookie into HttpContext.User
+    app.UseAuthorization(); // then applies [Authorize] and Policies to the matched endpoint
+    app.MapStaticAssets(); // wwwroot files, fingerprinted and compressed
 
+    // Conventional MVC routing: /Budget/Index runs BudgetController.Index; "/" runs HomeController.Index.
     app.MapControllerRoute(
             name: "default",
             pattern: "{controller=Home}/{action=Index}/{id?}")
         .WithStaticAssets();
-    app.MapRazorPages();
+    app.MapRazorPages(); // the Identity area (Areas/Identity/Pages): sign-in, registration, account management
 
     // E2E only: Development with E2E_SEED_LEARNING=true creates the Atelier fixture Account; never in Production.
     await LearningFixtureAccountSeeder.SeedIfEnabledAsync(app);

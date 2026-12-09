@@ -1345,7 +1345,8 @@ internal static class BudgetSpreadsheetParser
         if (lower.Contains("debt") || lower.Contains("loan") || lower.Contains("credit")) return "#ef4444";
         if (lower.Contains("pers") || lower.Contains("cloth") || lower.Contains("misc")) return "#64748b";
 
-        // Deterministic hash color fallback
+        // Fallback: pick a palette colour from the name's hash. string.GetHashCode() is randomized per process, so
+        // an unrecognised category keeps its colour while the app runs but may get another after a restart.
         int hash = Math.Abs(categoryName.GetHashCode());
         string[] palette = new[]
         {
