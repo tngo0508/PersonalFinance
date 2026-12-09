@@ -29,9 +29,4 @@ public static class AppVersion
     public static string FullVersion => string.IsNullOrWhiteSpace(Suffix)
         ? $"{Major}.{Minor}.{Patch}"
         : $"{Major}.{Minor}.{Patch}-{Suffix}";
-
-    /// <summary>
-    /// Formatted application title and version banner.
-    /// </summary>
-    public static string InformationalVersion => $"{ApplicationName} v{FullVersion}";
 }

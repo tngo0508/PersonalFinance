@@ -96,11 +96,6 @@ public class BudgetViewModel
     public decimal Miscellaneous { get; set; }
 
     /// <summary>
-    /// The budget period label (e.g., "current", "2025-06").
-    /// </summary>
-    public string? Period { get; set; }
-
-    /// <summary>
     /// Total of all category amounts.
     /// </summary>
     public decimal TotalAllocated
@@ -125,19 +120,4 @@ public class BudgetViewModel
         if (MonthlyIncome <= 0) return 0m;
         return amount * 100m / MonthlyIncome;
     }
-
-    /// <summary>
-    /// Remaining percentage that has not been allocated.
-    /// </summary>
-    public decimal RemainingPercent => PercentFor(RemainingAmount);
-
-    /// <summary>
-    /// User-facing success message after saving.
-    /// </summary>
-    public string? StatusMessage { get; set; }
-
-    /// <summary>
-    /// User-facing error message.
-    /// </summary>
-    public string? ErrorMessage { get; set; }
 }

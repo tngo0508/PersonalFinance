@@ -50,7 +50,6 @@ public sealed class NewsController : Controller
             SelectedCategory = query.Category,
             SelectedSource = query.Source,
             SearchQuery = query.Search,
-            IsLoading = true,
         };
 
         try
@@ -61,13 +60,11 @@ public sealed class NewsController : Controller
             model.Topics = feed.Topics;
             model.Articles = feed.Articles;
             model.LastRefreshed = _timeProvider.GetUtcNow().UtcDateTime;
-            model.IsLoading = false;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error fetching finance news");
             model.ErrorMessage = _localizer["News.Message.LoadFailed"];
-            model.IsLoading = false;
         }
 
         return View(model);

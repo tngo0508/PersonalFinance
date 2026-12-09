@@ -43,11 +43,6 @@ public sealed class NewsViewModel
     public string? ErrorMessage { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the data is still loading.
-    /// </summary>
-    public bool IsLoading { get; set; } = true;
-
-    /// <summary>
     /// Gets or sets the timestamp of the last successful data refresh.
     /// </summary>
     public DateTime? LastRefreshed { get; set; }

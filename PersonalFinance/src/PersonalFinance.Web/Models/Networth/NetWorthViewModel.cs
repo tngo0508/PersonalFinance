@@ -104,22 +104,6 @@ public class NetWorthViewModel
     public NetWorthProjectionDto? Projection { get; set; }
 
     /// <summary>
-    /// Selected scenario for the detail table view.
-    /// </summary>
-    [RegularExpression("^(Base|Conservative|Aggressive)$", ErrorMessage = "NetWorth.Validation.ScenarioInvalid")]
-    public string SelectedScenario { get; set; } = "Base";
-
-    /// <summary>
-    /// User-facing success/status message.
-    /// </summary>
-    public string? StatusMessage { get; set; }
-
-    /// <summary>
-    /// User-facing error message.
-    /// </summary>
-    public string? ErrorMessage { get; set; }
-
-    /// <summary>
     /// Whether the page shows the Account's saved parameters. Without them the preset cards show inline; with them
     /// the presets move into the More menu. Set by <see cref="ApplySaved"/> or the controller, never by a posted form.
     /// </summary>

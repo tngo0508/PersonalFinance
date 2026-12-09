@@ -50,6 +50,10 @@ public interface IAiQuotaService
     /// <summary>
     /// Checks whether the given user is allowed to make an AI request.
     /// </summary>
+    /// <param name="userId">The Account asking.</param>
+    /// <param name="endpoint">
+    /// Which AI feature is asking. Not used by the check: the limits are per Account, not per endpoint.
+    /// </param>
     Task<QuotaCheckResult> CheckQuotaAsync(string userId, string endpoint);
 
     /// <summary>

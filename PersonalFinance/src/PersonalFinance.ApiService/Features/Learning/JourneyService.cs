@@ -108,16 +108,24 @@ internal sealed class JourneyService : IJourneyService
 
         Dictionary<string, ReviewCardState> states = (await CardStatesQuery(userId).ToListAsync(cancellationToken))
             .ToDictionary(s => s.TermSlug, StringComparer.Ordinal);
+        // The pipeline below picks this Review's cards, step by step:
         List<ReviewCardDto> cards = lessons
+            // 1. One candidate card per Term of every finished Lesson, remembering where it sits in the Journey.
             .Where(l => finished.Contains(l.Slug))
             .SelectMany((lesson, lessonIndex) => lesson.Terms.Select((slug, termIndex) =>
                 (lesson.Slug, Term: slug, LessonIndex: lessonIndex, TermIndex: termIndex)))
+            // 2. Pair each card with its saved state (null when the card was never shown), and drop the cards the
+            //    reader has known often enough in a row.
             .Select(card => (card, state: states.GetValueOrDefault(card.Term)))
             .Where(c => c.state is null || c.state.KnewItStreak < RetireAfterKnewIt)
+            // 3. Order: cards missed last time first, then the ones shown longest ago (never shown counts as
+            //    oldest), then Journey order so the result is always the same.
             .OrderBy(c => c.state is { KnewIt: false } ? 0 : 1)
             .ThenBy(c => c.state?.LastShownAt ?? DateTime.MinValue)
             .ThenBy(c => c.card.LessonIndex)
             .ThenBy(c => c.card.TermIndex)
+            // 4. Look up each Term's text in the reader's language, skip Terms the content no longer has, and keep
+            //    one Review's worth.
             .Select(c => (c.card.Slug, entry: _content.FindTerm(c.card.Term, code)))
             .Where(c => c.entry is not null)
             .Take(CardsPerReview)

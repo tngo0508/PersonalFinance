@@ -54,6 +54,11 @@ internal static class SectorsSnapshotBuilder
             return null;
         }
 
+        // The snapshot is compact: companies point at an industry, and industries at an office, by their position
+        // (index) in a list rather than by name. So each list is built first, then a dictionary from key to index.
+
+        // Step 1: place every filer seen in any year (ranked or not) in an office and an industry. CIK is the SEC's
+        // id for a filer.
         var classifier = new SectorsClassifier(filers);
         Dictionary<long, SectorsPlacement> placements = years
             .SelectMany(y => y.Ranked.Concat(y.Others))
@@ -61,6 +66,7 @@ internal static class SectorsSnapshotBuilder
             .Distinct()
             .ToDictionary(cik => cik, classifier.Place);
 
+        // Step 2: the distinct offices in display order, and each office's index in that list.
         List<SectorsOffice> offices = placements.Values
             .Select(p => p.Office)
             .Distinct()
@@ -71,6 +77,7 @@ internal static class SectorsSnapshotBuilder
             .Select((o, i) => (Office: o, Index: i))
             .ToDictionary(x => x.Office, x => x.Index);
 
+        // Step 3: the industries, and each one's index.
         // One industry per SIC code and office, in office order and then SIC code order (unclassified last).
         List<SectorsIndustryDto> industries = placements.Values
             .GroupBy(p => (Office: officeIndex[p.Office], p.SicCode))
@@ -88,8 +95,11 @@ internal static class SectorsSnapshotBuilder
         Dictionary<(int Office, string? SicCode), int> industryIndex = industries
             .Select((industry, i) => (Key: (industry.Office, industry.SicCode), Index: i))
             .ToDictionary(x => x.Key, x => x.Index);
+
+        // The index of a filer's industry: filer -> placement -> (office index, SIC code) -> industry index.
         int IndustryOf(long cik) => industryIndex[(officeIndex[placements[cik].Office], placements[cik].SicCode)];
 
+        // Step 4: the companies, and each one's index.
         // Every ranked company once, in CIK order, named by its submissions, or else as of the latest year it is
         // ranked in.
         List<SectorsCompanyDto> companies = years
@@ -113,6 +123,7 @@ internal static class SectorsSnapshotBuilder
             .Select((c, i) => (c.Cik, Index: i))
             .ToDictionary(x => x.Cik, x => x.Index);
 
+        // Step 5: one entry per year. Ranked companies keep their own value; the others are summed per industry.
         SectorsRankedYear latest = years[^1];
         return new SectorsSnapshotDto
         {

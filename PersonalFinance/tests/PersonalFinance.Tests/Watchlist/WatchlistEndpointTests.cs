@@ -172,9 +172,5 @@ public class WatchlistEndpointTests
 
         public Task<RemoveArticleResponseDto> RemoveArticleAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromException<RemoveArticleResponseDto>(failure);
-
-        public Task<CheckArticleSavedResponseDto> CheckArticleSavedAsync(string url,
-            CancellationToken cancellationToken = default) =>
-            Task.FromException<CheckArticleSavedResponseDto>(failure);
     }
 }

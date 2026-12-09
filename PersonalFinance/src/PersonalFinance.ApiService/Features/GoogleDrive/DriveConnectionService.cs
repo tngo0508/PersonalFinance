@@ -347,6 +347,8 @@ internal sealed class DriveConnectionService : IDriveConnectionService
         return true;
     }
 
+    // Reads the folder from Google Drive and updates the cached files. forceRefresh is not read here: this method
+    // always syncs. The "is the cache still fresh?" decision is made earlier, in GetConnectionFilesAsync.
     private async Task<GoogleDriveFolderResponseDto> SyncConnectionInternalAsync(
         GoogleDriveConnection connection,
         bool forceRefresh,
