@@ -16,6 +16,9 @@ namespace PersonalFinance.ApiService.Features.AccountLifecycle;
 /// </summary>
 internal sealed class AccountPurgeService : IAccountPurgeService
 {
+    // Why reflection: the Purge deletes the Account's rows of every entity type in DeletedEntityTypes(), a list read
+    // from the EF model at run time. _db.Set<TEntity>() needs the type at compile time, so the generic
+    // RemoveRowsAsync<TEntity> is looked up once here and called once per type in PurgeOneAsync.
     private static readonly MethodInfo RemoveRowsMethod =
         typeof(AccountPurgeService).GetMethod(nameof(RemoveRowsAsync), BindingFlags.NonPublic | BindingFlags.Instance)!;
 
@@ -113,6 +116,7 @@ internal sealed class AccountPurgeService : IAccountPurgeService
         await RemoveCachedDriveFilesAsync(userId, cancellationToken);
         foreach (Type type in DeletedEntityTypes())
         {
+            // The same as "await RemoveRowsAsync<type>(userId, cancellationToken)", with the type chosen at run time.
             await (Task)RemoveRowsMethod.MakeGenericMethod(type).Invoke(this, [userId, cancellationToken])!;
         }
 
@@ -178,6 +182,10 @@ internal sealed class AccountPurgeService : IAccountPurgeService
             .ToListAsync(cancellationToken));
     }
 
+    /// <summary>
+    /// Marks every row the Account owns in one table for hard deletion, soft-deleted rows included. Called by
+    /// reflection: see <see cref="RemoveRowsMethod"/>.
+    /// </summary>
     private async Task RemoveRowsAsync<TEntity>(string userId, CancellationToken cancellationToken)
         where TEntity : AuditableEntity
     {

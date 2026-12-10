@@ -7,6 +7,10 @@ using PersonalFinance.Shared.DTOs.Admin;
 
 namespace PersonalFinance.ApiService.Features.Admin;
 
+/// <summary>
+/// Implements <see cref="IAdminService"/> with ASP.NET Core Identity's <see cref="UserManager{TUser}"/> and
+/// <see cref="RoleManager{TRole}"/> for changes, and plain EF Core queries over the Identity tables for the lists.
+/// </summary>
 internal sealed class AdminService : IAdminService
 {
     private const int MaxRoleNameLength = 50;
@@ -30,6 +34,7 @@ internal sealed class AdminService : IAdminService
         int total = await _db.Users.AsNoTracking().CountAsync(cancellationToken);
         int confirmed = await _db.Users.AsNoTracking().CountAsync(u => u.EmailConfirmed, cancellationToken);
 
+        // Join each Role assignment to its Role, then count the assignments per Role name.
         var perRole = await (
                 from ur in _db.UserRoles.AsNoTracking()
                 join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id
@@ -61,6 +66,7 @@ internal sealed class AdminService : IAdminService
             })
             .ToListAsync(cancellationToken);
 
+        // One query for all Role assignments, grouped in memory below, instead of one query per Account.
         var assignments = await (
                 from ur in _db.UserRoles.AsNoTracking()
                 join r in _db.Roles.AsNoTracking() on ur.RoleId equals r.Id

@@ -1,4 +1,4 @@
-using PersonalFinance.Shared.DTOs.AccountDeletion;
+using PersonalFinance.Shared.DTOs.AccountLifecycle;
 using Refit;
 
 namespace PersonalFinance.Shared.Contracts;

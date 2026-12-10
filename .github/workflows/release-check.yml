@@ -39,7 +39,8 @@ jobs:
             exit 0
           fi
           # Same rule as deploy-azure.yml's paths-ignore: Markdown-only changes never deploy
-          CHANGED_FILES=$(gh pr diff "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --name-only)
+          # The files API is paged, so it also lists a PR of more than 300 files, which "gh pr diff" refuses.
+          CHANGED_FILES=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename')
           if ! grep -q -v -E '\.md$' <<< "$CHANGED_FILES"; then
             echo "::notice::Docs-only PR: skipping the version check. Merging this PR creates no Release."
             echo "required=false" >> "$GITHUB_OUTPUT"

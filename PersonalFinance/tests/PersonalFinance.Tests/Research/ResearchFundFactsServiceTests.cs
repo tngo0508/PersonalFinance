@@ -30,9 +30,6 @@ public class ResearchFundFactsServiceTests
     private static readonly string Samples =
         Path.Combine(RepositoryRoot.Find(), "PersonalFinance", "tests", "PersonalFinance.Tests", "Research", "FundFactsSamples");
 
-    private static AppDbContext CreateContext(string name) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(name).Options);
-
     private static ResearchService CreateService(AppDbContext db, RecordedSec sec)
     {
         var settings = new SecEdgarSettings { UserAgent = UserAgent, MaxRequestsPerSecond = 1000 };
@@ -110,7 +107,7 @@ public class ResearchFundFactsServiceTests
     [Fact]
     public async Task RefreshAsync_BuildsFundFacts_WithTheTickersClassRatio_AndNoneForAFundWithoutXbrl()
     {
-        await using AppDbContext db = CreateContext($"Facts_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Facts_{Guid.NewGuid():N}");
         await SeedFundsAsync(db);
         ResearchService service = CreateService(db, new RecordedSec());
 
@@ -136,14 +133,14 @@ public class ResearchFundFactsServiceTests
     {
         string database = $"Facts_{Guid.NewGuid():N}";
         var sec = new RecordedSec();
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await SeedFundsAsync(db);
             await CreateService(db, sec).RefreshAsync();
         }
 
         sec.Requests.Clear();
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         ResearchService service = CreateService(later, sec);
         await service.RefreshAsync();
 

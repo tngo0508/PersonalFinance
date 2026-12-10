@@ -11,7 +11,7 @@ using PersonalFinance.Data.Entities;
 using ApiErrorEntryDto = PersonalFinance.Shared.Contracts.ApiErrorEntryDto;
 using ISpreadsheetAnalysisApi = PersonalFinance.Shared.Contracts.ISpreadsheetAnalysisApi;
 using PersonalFinance.Shared.DTOs.BudgetTracker;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Tests.BudgetTracker;
 using PersonalFinance.Tests.TestSupport;
 using PersonalFinance.Web.Controllers;

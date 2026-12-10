@@ -10,6 +10,7 @@ using PersonalFinance.Shared.Constants;
 using PersonalFinance.Shared.Contracts;
 using PersonalFinance.Shared.DTOs.Feedback;
 using PersonalFinance.Shared.Enums;
+using PersonalFinance.Tests.TestSupport;
 using FeedbackApiController = PersonalFinance.ApiService.Features.Feedback.FeedbackController;
 
 namespace PersonalFinance.Tests.Feedback;
@@ -22,11 +23,6 @@ namespace PersonalFinance.Tests.Feedback;
 public class FeedbackSubmitEndpointTests
 {
     private const string UserId = "feedback-user";
-
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"FeedbackSubmitEndpoint_{Guid.NewGuid():N}")
-            .Options);
 
     private static FeedbackApiController CreateController(AppDbContext db)
     {
@@ -57,7 +53,7 @@ public class FeedbackSubmitEndpointTests
     [Fact]
     public async Task Submit_ValidFeedback_ReturnsNoContent_AndStoresIt()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IActionResult result = await CreateController(db).Submit(new SubmitFeedbackRequest
         {
@@ -76,7 +72,7 @@ public class FeedbackSubmitEndpointTests
     [InlineData("\t\r\n ")]
     public async Task Submit_RejectsAnEmptyOrWhitespaceMessage(string message)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IEnumerable<string> errors = await AssertBadRequestAsync(db,
             new SubmitFeedbackRequest { Category = FeedbackCategory.Idea, Message = message });
@@ -87,7 +83,7 @@ public class FeedbackSubmitEndpointTests
     [Fact]
     public async Task Submit_RejectsAMessageOverTheMaximumLength()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IEnumerable<string> errors = await AssertBadRequestAsync(db, new SubmitFeedbackRequest
         {
@@ -101,7 +97,7 @@ public class FeedbackSubmitEndpointTests
     [Fact]
     public async Task Submit_AcceptsAMessageOfExactlyTheMaximumLength()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IActionResult result = await CreateController(db).Submit(new SubmitFeedbackRequest
         {
@@ -120,7 +116,7 @@ public class FeedbackSubmitEndpointTests
     [InlineData("Dashboard")]
     public async Task Submit_RejectsAPageThatIsNotAnAppRelativePath(string pageUrl)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IEnumerable<string> errors = await AssertBadRequestAsync(db,
             new SubmitFeedbackRequest { Category = FeedbackCategory.Bug, Message = "Hi", PageUrl = pageUrl });
@@ -131,7 +127,7 @@ public class FeedbackSubmitEndpointTests
     [Fact]
     public async Task Submit_RejectsAPageOverTheMaximumLength()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IEnumerable<string> errors = await AssertBadRequestAsync(db, new SubmitFeedbackRequest
         {
@@ -146,7 +142,7 @@ public class FeedbackSubmitEndpointTests
     [Fact]
     public async Task Submit_RejectsAnUnknownCategory()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         IEnumerable<string> errors = await AssertBadRequestAsync(db,
             new SubmitFeedbackRequest { Category = (FeedbackCategory)99, Message = "Hi" });
@@ -157,7 +153,7 @@ public class FeedbackSubmitEndpointTests
     [Fact]
     public async Task Submit_InvalidFeedback_DoesNotUseUpTheLimit()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         FeedbackApiController controller = CreateController(db);
         for (int i = 0; i < FeedbackRateLimit.MaxSubmissionsPerWindow; i++)
         {

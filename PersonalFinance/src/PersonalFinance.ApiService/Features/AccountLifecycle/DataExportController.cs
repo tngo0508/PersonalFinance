@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PersonalFinance.ApiService.Infrastructure;
-using PersonalFinance.Shared.DTOs.DataExport;
+using PersonalFinance.Shared.DTOs.AccountLifecycle;
 using PersonalFinance.Shared.Helpers;
 
 namespace PersonalFinance.ApiService.Features.AccountLifecycle;

@@ -23,7 +23,7 @@ public class AiAssistantTermContextTests
     [Fact]
     public async Task TermSlug_AddsThePublishedEntryAndThePlainEnglishRule()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("APR is the yearly cost of a loan."));
 
         AiChatResponseDto result = await CreateService(db, fake)
@@ -38,7 +38,7 @@ public class AiAssistantTermContextTests
     [Fact]
     public async Task ClientSentEntryText_NeverReachesTheEntryContext()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("ok"));
         var request = new AiChatRequestDto
         {
@@ -57,7 +57,7 @@ public class AiAssistantTermContextTests
     [Fact]
     public async Task UnknownSlug_IsIgnored_WithoutAnEntryOrALabel()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("ok"));
 
         AiChatResponseDto result = await CreateService(db, fake)
@@ -71,7 +71,7 @@ public class AiAssistantTermContextTests
     [Fact]
     public async Task TermQuestion_CountsAgainstTheChatQuota()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("ok"));
 
         await CreateService(db, fake)
@@ -83,7 +83,7 @@ public class AiAssistantTermContextTests
     [Fact]
     public async Task TermQuestion_KeepsTheFinancialTools()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("ok"));
 
         await CreateService(db, fake)
@@ -95,11 +95,6 @@ public class AiAssistantTermContextTests
     private static string TermContext(FakeChatClient fake) =>
         fake.LastMessages.Single(m => m.Role == ChatRole.System && m.Text.Contains("Term Entry", StringComparison.Ordinal))
             .Text;
-
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"AssistantTerm_{Guid.NewGuid():N}")
-            .Options);
 
     private static AiAssistantService CreateService(AppDbContext db, IChatClient chatClient)
     {

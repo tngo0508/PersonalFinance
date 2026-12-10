@@ -22,6 +22,10 @@ namespace PersonalFinance.Web.Controllers;
 [Authorize(Policy = AppPolicies.RequireAdmin)]
 public class AdminController : Controller
 {
+    // TempData keys the Admin views read after a redirect: one success line, one error line.
+    private const string MessageKey = "AdminMessage";
+    private const string ErrorKey = "AdminError";
+
     private readonly IAdminApi _adminApi;
     private readonly ICommunityApi _communityApi;
     private readonly IFeedbackApi _feedbackApi;
@@ -80,8 +84,7 @@ public class AdminController : Controller
             List<FeedbackAdminItemDto> items = await _feedbackApi.ListAsync(status, cancellationToken);
             return View(new AdminFeedbackInboxViewModel { Items = items, Status = status });
         }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))
         {
             _logger.LogWarning(ex, "Failed to load the Feedback inbox.");
             Dictionary<string, string> retryRouteValues = status is null
@@ -101,22 +104,14 @@ public class AdminController : Controller
     public async Task<IActionResult> ChangeFeedbackStatus(int id, FeedbackStatus status, FeedbackStatus? filter,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            await _feedbackApi.ChangeStatusAsync(id, new ChangeFeedbackStatusRequest { Status = status },
-                cancellationToken);
-            TempData["AdminMessage"] = $"Feedback marked {status}.";
-        }
-        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            TempData["AdminError"] = "That Feedback no longer exists.";
-        }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogWarning(ex, "Failed to change the Feedback Status.");
-            TempData["AdminError"] = ApiErrorMessages.ForUser(_localizer, ex, "The status could not be changed. Try again later.");
-        }
+        await ModerateAsync(
+            () => _feedbackApi.ChangeStatusAsync(id, new ChangeFeedbackStatusRequest { Status = status },
+                cancellationToken),
+            operation: "change the Feedback Status",
+            successMessage: $"Feedback marked {status}.",
+            notFoundMessage: "That Feedback no longer exists.",
+            failureMessage: "The status could not be changed. Try again later.",
+            cancellationToken);
 
         return RedirectToAction(nameof(Feedback), new { status = filter });
     }
@@ -136,8 +131,7 @@ public class AdminController : Controller
                 cancellationToken);
             return View(new AdminStrategyQueueViewModel { Items = items, Status = status });
         }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))
         {
             _logger.LogWarning(ex, "Failed to load the Strategy review queue.");
             return this.UnavailableView("Strategy review", "We couldn't load the Strategy review queue", "Admin",
@@ -154,22 +148,14 @@ public class AdminController : Controller
     public async Task<IActionResult> ReviewStrategy(int id, CommunityStrategyStatus status,
         CommunityStrategyStatus filter = CommunityStrategyStatus.Pending, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            await _communityApi.ReviewStrategyAsync(id, new CommunityStrategyReviewRequestDto { Status = status },
-                cancellationToken);
-            TempData["AdminMessage"] = $"Strategy {status.ToString().ToLowerInvariant()}.";
-        }
-        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            TempData["AdminError"] = "That Strategy no longer exists.";
-        }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogWarning(ex, "Failed to review a Strategy.");
-            TempData["AdminError"] = ApiErrorMessages.ForUser(_localizer, ex, "The Strategy could not be reviewed. Try again later.");
-        }
+        await ModerateAsync(
+            () => _communityApi.ReviewStrategyAsync(id, new CommunityStrategyReviewRequestDto { Status = status },
+                cancellationToken),
+            operation: "review a Strategy",
+            successMessage: $"Strategy {status.ToString().ToLowerInvariant()}.",
+            notFoundMessage: "That Strategy no longer exists.",
+            failureMessage: "The Strategy could not be reviewed. Try again later.",
+            cancellationToken);
 
         return RedirectToAction(nameof(Strategies), new { status = filter });
     }
@@ -187,8 +173,7 @@ public class AdminController : Controller
             List<CommunityCommentReviewItemDto> items = await _communityApi.ListCommentsForReviewAsync(cancellationToken);
             return View(new AdminCommentListViewModel { Items = items });
         }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))
         {
             _logger.LogWarning(ex, "Failed to load the Comment moderation list.");
             return this.UnavailableView("Comment moderation", "We couldn't load the Comment moderation list", "Admin",
@@ -203,22 +188,14 @@ public class AdminController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SetCommentVisibility(int id, bool hidden, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            await _communityApi.SetCommentVisibilityAsync(id, new CommunityCommentVisibilityRequestDto { IsHidden = hidden },
-                cancellationToken);
-            TempData["AdminMessage"] = hidden ? "Comment hidden." : "Comment shown again.";
-        }
-        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            TempData["AdminError"] = "That Comment no longer exists.";
-        }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogWarning(ex, "Failed to moderate a Comment.");
-            TempData["AdminError"] = ApiErrorMessages.ForUser(_localizer, ex, "The Comment could not be updated. Try again later.");
-        }
+        await ModerateAsync(
+            () => _communityApi.SetCommentVisibilityAsync(id,
+                new CommunityCommentVisibilityRequestDto { IsHidden = hidden }, cancellationToken),
+            operation: "moderate a Comment",
+            successMessage: hidden ? "Comment hidden." : "Comment shown again.",
+            notFoundMessage: "That Comment no longer exists.",
+            failureMessage: "The Comment could not be updated. Try again later.",
+            cancellationToken);
 
         return RedirectToAction(nameof(Comments));
     }
@@ -259,11 +236,10 @@ public class AdminController : Controller
                 Category = form.Category,
                 Options = options,
             }, cancellationToken);
-            TempData["AdminMessage"] = "Poll saved. It stays closed until you open it.";
+            TempData[MessageKey] = "Poll saved. It stays closed until you open it.";
             return RedirectToAction(nameof(Polls));
         }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))
         {
             _logger.LogWarning(ex, "Failed to write a Poll.");
             ModelState.AddModelError(string.Empty,
@@ -279,22 +255,14 @@ public class AdminController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SetPollStatus(int id, bool open, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            await _communityApi.SetPollStatusAsync(id, new CommunityPollStatusRequestDto { IsOpen = open },
-                cancellationToken);
-            TempData["AdminMessage"] = open ? "Poll opened." : "Poll closed.";
-        }
-        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-        {
-            TempData["AdminError"] = "That Poll no longer exists.";
-        }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
-        {
-            _logger.LogWarning(ex, "Failed to open or close a Poll.");
-            TempData["AdminError"] = ApiErrorMessages.ForUser(_localizer, ex, "The Poll could not be updated. Try again later.");
-        }
+        await ModerateAsync(
+            () => _communityApi.SetPollStatusAsync(id, new CommunityPollStatusRequestDto { IsOpen = open },
+                cancellationToken),
+            operation: "open or close a Poll",
+            successMessage: open ? "Poll opened." : "Poll closed.",
+            notFoundMessage: "That Poll no longer exists.",
+            failureMessage: "The Poll could not be updated. Try again later.",
+            cancellationToken);
 
         return RedirectToAction(nameof(Polls));
     }
@@ -329,11 +297,10 @@ public class AdminController : Controller
                 StartDate = form.StartDate!.Value,
                 EndDate = form.EndDate!.Value,
             }, cancellationToken);
-            TempData["AdminMessage"] = "Challenge saved.";
+            TempData[MessageKey] = "Challenge saved.";
             return RedirectToAction(nameof(Challenges));
         }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))
         {
             _logger.LogWarning(ex, "Failed to write a Challenge.");
             ModelState.AddModelError(string.Empty,
@@ -397,8 +364,7 @@ public class AdminController : Controller
             List<CommunityPollAdminItemDto> items = await _communityApi.ListPollsAsync(cancellationToken);
             return View(nameof(Polls), new AdminPollListViewModel { Items = items, Form = form });
         }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))
         {
             _logger.LogWarning(ex, "Failed to load the Poll list.");
             return this.UnavailableView("Polls", "We couldn't load the Polls", "Admin", nameof(Polls));
@@ -412,25 +378,53 @@ public class AdminController : Controller
             List<CommunityChallengeAdminItemDto> items = await _communityApi.ListChallengesAsync(cancellationToken);
             return View(nameof(Challenges), new AdminChallengeListViewModel { Items = items, Form = form });
         }
-        catch (Exception ex) when ((ex is ApiException or HttpRequestException or TaskCanceledException)
-                                   && !cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))
         {
             _logger.LogWarning(ex, "Failed to load the Challenge list.");
             return this.UnavailableView("Challenges", "We couldn't load the Challenges", "Admin", nameof(Challenges));
         }
     }
 
+    /// <summary>
+    /// Runs one moderation call (Feedback, Strategy, Comment or Poll) and stores its outcome in TempData for the page
+    /// the action redirects to: the success message, "no longer exists" when ApiService answers 404, or a general
+    /// failure message for any other failed call. The caller does the redirect.
+    /// </summary>
+    /// <param name="operation">What was attempted, for the log only, e.g. "review a Strategy".</param>
+    private async Task ModerateAsync(Func<Task> action, string operation, string successMessage,
+        string notFoundMessage, string failureMessage, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await action();
+            TempData[MessageKey] = successMessage;
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            TempData[ErrorKey] = notFoundMessage;
+        }
+        catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))
+        {
+            _logger.LogWarning(ex, "Admin action failed: {Operation}.", operation);
+            TempData[ErrorKey] = ApiErrorMessages.ForUser(_localizer, ex, failureMessage);
+        }
+    }
+
+    /// <summary>
+    /// Runs one Role change and returns to the dashboard with its outcome. A rejection (for example "the last Admin
+    /// cannot be removed") shows ApiService's own reason.
+    /// </summary>
     private async Task<IActionResult> RunAsync(Func<Task> action, string successMessage)
     {
         try
         {
             await action();
-            TempData["AdminMessage"] = successMessage;
+            TempData[MessageKey] = successMessage;
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
             _logger.LogWarning(ex, "Admin role operation failed.");
-            TempData["AdminError"] = await AdminRejectionAsync(ex)
+            TempData[ErrorKey] = await AdminRejectionAsync(ex)
                                      ?? ApiErrorMessages.ForUser(_localizer, ex, "The operation failed. Try again later.");
         }
 

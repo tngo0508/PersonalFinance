@@ -99,13 +99,10 @@ internal sealed class MonthlyBudgetService : IMonthlyBudgetService
         }
         catch (DbUpdateException)
         {
+            // Lost an insert race (see StopTracking): forget our copy and use the row that was saved first.
             foreach (BudgetCategory entity in categoriesToAdd)
             {
-                EntityEntry<BudgetCategory> entry = _dbContext.Entry(entity);
-                if (entry.State != EntityState.Detached)
-                {
-                    entry.State = EntityState.Detached;
-                }
+                StopTracking(entity);
             }
 
             int countAfter = await _dbContext.BudgetCategories
@@ -378,20 +375,13 @@ internal sealed class MonthlyBudgetService : IMonthlyBudgetService
             }
             catch (DbUpdateException)
             {
+                // Lost an insert race (see StopTracking): forget our copy and use the row that was saved first.
                 foreach (MonthlyBudgetLine line in plan.Lines)
                 {
-                    EntityEntry<MonthlyBudgetLine> lineEntry = _dbContext.Entry(line);
-                    if (lineEntry.State != EntityState.Detached)
-                    {
-                        lineEntry.State = EntityState.Detached;
-                    }
+                    StopTracking(line);
                 }
 
-                EntityEntry<MonthlyBudgetPlan> planEntry = _dbContext.Entry(plan);
-                if (planEntry.State != EntityState.Detached)
-                {
-                    planEntry.State = EntityState.Detached;
-                }
+                StopTracking(plan);
 
                 MonthlyBudgetPlan? reloadedPlan = await _dbContext.MonthlyBudgetPlans
                     .FirstOrDefaultAsync(p => p.UserId == userId && p.Year == request.Year && p.Month == request.Month,
@@ -408,9 +398,41 @@ internal sealed class MonthlyBudgetService : IMonthlyBudgetService
     }
 
     /// <inheritdoc />
-    public async Task<MonthlyBudgetSheetDto> SetPlannedAsync(string userId, int year, int month, int categoryId,
+    public Task<MonthlyBudgetSheetDto> SetPlannedAsync(string userId, int year, int month, int categoryId,
         SetPlannedRequest request, CancellationToken ct = default)
     {
+        return SetLineAmountAsync(userId, year, month, categoryId, request.CurrencyCode,
+            line => line.PlannedAmount = SupportedCurrencies.Round(line.CurrencyCode, request.Amount),
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<MonthlyBudgetSheetDto> SetActualOverrideAsync(string userId, int year, int month, int categoryId,
+        SetActualOverrideRequest request, CancellationToken ct = default)
+    {
+        // A null amount clears the override, so the category's actual goes back to the sum of its transactions.
+        return SetLineAmountAsync(userId, year, month, categoryId, request.CurrencyCode,
+            line => line.ActualOverride = request.Amount.HasValue
+                ? SupportedCurrencies.Round(line.CurrencyCode, request.Amount.Value)
+                : null,
+            ct);
+    }
+
+    /// <summary>
+    /// The steps <see cref="SetPlannedAsync"/> and <see cref="SetActualOverrideAsync"/> share: check the category,
+    /// find or create the month's plan, then update the category's line or insert it, and return the fresh sheet.
+    /// </summary>
+    /// <param name="requestCurrencyCode">
+    /// The currency the request names, or null to keep the line's own (US dollars for a new line).
+    /// </param>
+    /// <param name="applyAmount">
+    /// Writes the one amount the caller is setting onto the line. It runs after the line's
+    /// <c>CurrencyCode</c> is settled, so it can round to that currency.
+    /// </param>
+    private async Task<MonthlyBudgetSheetDto> SetLineAmountAsync(string userId, int year, int month, int categoryId,
+        string? requestCurrencyCode, Action<MonthlyBudgetLine> applyAmount, CancellationToken ct)
+    {
+        // Archived (soft-deleted) categories are included: a past month that used one can still be edited.
         BudgetCategory? category = await _dbContext.BudgetCategories
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(c => c.Id == categoryId && c.UserId == userId, ct);
@@ -427,9 +449,7 @@ internal sealed class MonthlyBudgetService : IMonthlyBudgetService
         MonthlyBudgetLine? line = plan.Lines.FirstOrDefault(l => l.CategoryId == categoryId);
         if (line != null)
         {
-            line.CurrencyCode = CurrencyCodeRules.Resolve(request.CurrencyCode, line.CurrencyCode);
-            line.PlannedAmount = SupportedCurrencies.Round(line.CurrencyCode, request.Amount);
-            line.UpdatedAt = DateTime.UtcNow;
+            UpdateLine(line, requestCurrencyCode, applyAmount);
             await _dbContext.SaveChangesAsync(ct);
         }
         else
@@ -439,10 +459,11 @@ internal sealed class MonthlyBudgetService : IMonthlyBudgetService
                 PlanId = plan.Id,
                 UserId = userId,
                 CategoryId = categoryId,
-                CurrencyCode = CurrencyCodeRules.Resolve(request.CurrencyCode),
-                PlannedAmount = SupportedCurrencies.Round(CurrencyCodeRules.Resolve(request.CurrencyCode), request.Amount),
+                CurrencyCode = CurrencyCodeRules.Resolve(requestCurrencyCode),
+                PlannedAmount = 0m,
                 ActualOverride = null
             };
+            applyAmount(newLine);
             plan.Lines.Add(newLine);
             _dbContext.MonthlyBudgetLines.Add(newLine);
 
@@ -452,123 +473,60 @@ internal sealed class MonthlyBudgetService : IMonthlyBudgetService
             }
             catch (DbUpdateException)
             {
-                EntityEntry<MonthlyBudgetLine> lineEntry = _dbContext.Entry(newLine);
-                if (lineEntry.State != EntityState.Detached)
-                {
-                    lineEntry.State = EntityState.Detached;
-                }
-
+                // Lost an insert race (see StopTracking): another request created this line first. Update that one.
+                StopTracking(newLine);
                 plan.Lines.Remove(newLine);
 
                 MonthlyBudgetLine? existingLine = await _dbContext.MonthlyBudgetLines
                     .FirstOrDefaultAsync(l => l.PlanId == plan.Id && l.CategoryId == categoryId && l.UserId == userId,
                         ct);
 
-                if (existingLine != null)
+                if (existingLine == null)
                 {
-                    existingLine.CurrencyCode = CurrencyCodeRules.Resolve(request.CurrencyCode, existingLine.CurrencyCode);
-                    existingLine.PlannedAmount = SupportedCurrencies.Round(existingLine.CurrencyCode, request.Amount);
-                    existingLine.UpdatedAt = DateTime.UtcNow;
-                    if (!plan.Lines.Contains(existingLine))
-                    {
-                        plan.Lines.Add(existingLine);
-                    }
-
-                    await _dbContext.SaveChangesAsync(ct);
-                }
-                else
-                {
+                    // Not a duplicate after all: the save failed for another reason.
                     throw;
                 }
+
+                UpdateLine(existingLine, requestCurrencyCode, applyAmount);
+                if (!plan.Lines.Contains(existingLine))
+                {
+                    plan.Lines.Add(existingLine);
+                }
+
+                await _dbContext.SaveChangesAsync(ct);
             }
         }
 
         return await GetSheetAsync(userId, year, month, ct);
     }
 
-    /// <inheritdoc />
-    public async Task<MonthlyBudgetSheetDto> SetActualOverrideAsync(string userId, int year, int month, int categoryId,
-        SetActualOverrideRequest request, CancellationToken ct = default)
+    /// <summary>Sets an existing line's currency (kept when the request names none), then its amount.</summary>
+    private static void UpdateLine(MonthlyBudgetLine line, string? requestCurrencyCode,
+        Action<MonthlyBudgetLine> applyAmount)
     {
-        BudgetCategory? category = await _dbContext.BudgetCategories
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(c => c.Id == categoryId && c.UserId == userId, ct);
+        line.CurrencyCode = CurrencyCodeRules.Resolve(requestCurrencyCode, line.CurrencyCode);
+        applyAmount(line);
+        line.UpdatedAt = DateTime.UtcNow;
+    }
 
-        if (category == null)
+    /// <summary>
+    /// Makes the DbContext forget an entity whose insert just failed, so the next <c>SaveChangesAsync</c> does not
+    /// try to insert it again.
+    /// </summary>
+    /// <remarks>
+    /// Why this service needs it: categories, plans and lines each have a unique index (one category name per kind,
+    /// one plan per month, one line per plan and category). Two requests arriving together, such as a double click
+    /// or two browser tabs, can both see "no row yet" and both insert. The database lets one win and the other gets
+    /// a <see cref="DbUpdateException"/>. The loser stops tracking its copy, reads the winner's row and carries on
+    /// with that; if there is no such row, the failure was something else and is rethrown.
+    /// </remarks>
+    private void StopTracking(object entity)
+    {
+        EntityEntry entry = _dbContext.Entry(entity);
+        if (entry.State != EntityState.Detached)
         {
-            throw CategoryNotFound();
+            entry.State = EntityState.Detached;
         }
-
-        await EnsureArchivedCategoryIsEditableInMonthAsync(category, userId, year, month, ct);
-
-        MonthlyBudgetPlan plan = await GetOrCreatePlanAsync(userId, year, month, ct);
-
-        MonthlyBudgetLine? line = plan.Lines.FirstOrDefault(l => l.CategoryId == categoryId);
-        if (line != null)
-        {
-            line.CurrencyCode = CurrencyCodeRules.Resolve(request.CurrencyCode, line.CurrencyCode);
-            line.ActualOverride = request.Amount.HasValue
-                ? SupportedCurrencies.Round(line.CurrencyCode, request.Amount.Value)
-                : null;
-            line.UpdatedAt = DateTime.UtcNow;
-            await _dbContext.SaveChangesAsync(ct);
-        }
-        else
-        {
-            var newLine = new MonthlyBudgetLine
-            {
-                PlanId = plan.Id,
-                UserId = userId,
-                CategoryId = categoryId,
-                CurrencyCode = CurrencyCodeRules.Resolve(request.CurrencyCode),
-                PlannedAmount = 0m,
-                ActualOverride = request.Amount.HasValue
-                    ? SupportedCurrencies.Round(CurrencyCodeRules.Resolve(request.CurrencyCode), request.Amount.Value)
-                    : null
-            };
-            plan.Lines.Add(newLine);
-            _dbContext.MonthlyBudgetLines.Add(newLine);
-
-            try
-            {
-                await _dbContext.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException)
-            {
-                EntityEntry<MonthlyBudgetLine> lineEntry = _dbContext.Entry(newLine);
-                if (lineEntry.State != EntityState.Detached)
-                {
-                    lineEntry.State = EntityState.Detached;
-                }
-
-                plan.Lines.Remove(newLine);
-
-                MonthlyBudgetLine? existingLine = await _dbContext.MonthlyBudgetLines
-                    .FirstOrDefaultAsync(l => l.PlanId == plan.Id && l.CategoryId == categoryId && l.UserId == userId,
-                        ct);
-
-                if (existingLine != null)
-                {
-                    existingLine.CurrencyCode = CurrencyCodeRules.Resolve(request.CurrencyCode, existingLine.CurrencyCode);
-                    existingLine.ActualOverride = request.Amount.HasValue
-                        ? SupportedCurrencies.Round(existingLine.CurrencyCode, request.Amount.Value)
-                        : null;
-                    existingLine.UpdatedAt = DateTime.UtcNow;
-                    if (!plan.Lines.Contains(existingLine))
-                    {
-                        plan.Lines.Add(existingLine);
-                    }
-
-                    await _dbContext.SaveChangesAsync(ct);
-                }
-                else
-                {
-                    throw;
-                }
-            }
-        }
-
-        return await GetSheetAsync(userId, year, month, ct);
     }
 
     /// <inheritdoc />
@@ -631,11 +589,8 @@ internal sealed class MonthlyBudgetService : IMonthlyBudgetService
         }
         catch (DbUpdateException)
         {
-            EntityEntry<BudgetCategory> entry = _dbContext.Entry(category);
-            if (entry.State != EntityState.Detached)
-            {
-                entry.State = EntityState.Detached;
-            }
+            // Lost an insert race (see StopTracking): forget our copy and use the row that was saved first.
+            StopTracking(category);
 
             bool existing = await _dbContext.BudgetCategories
                 .Where(c => c.UserId == userId && c.Kind == request.Kind)
@@ -842,11 +797,8 @@ internal sealed class MonthlyBudgetService : IMonthlyBudgetService
         }
         catch (DbUpdateException)
         {
-            EntityEntry<MonthlyBudgetPlan> entry = _dbContext.Entry(plan);
-            if (entry.State != EntityState.Detached)
-            {
-                entry.State = EntityState.Detached;
-            }
+            // Lost an insert race (see StopTracking): forget our copy and use the row that was saved first.
+            StopTracking(plan);
 
             MonthlyBudgetPlan? existingPlan = await _dbContext.MonthlyBudgetPlans
                 .Include(p => p.Lines)

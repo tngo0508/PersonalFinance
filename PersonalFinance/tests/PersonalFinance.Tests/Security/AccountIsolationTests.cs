@@ -207,11 +207,11 @@ public class AccountIsolationTests
 
     private sealed class NoOpSpreadsheetReader : ISpreadsheetReader
     {
-        public Task<PersonalFinance.Shared.DTOs.SpreadsheetAnalysis.MonthlyBudgetReportDto> GetSpreadsheetBudgetReportAsync(string userId, string fileId, string? fileName = null, int? connectionId = null,
+        public Task<PersonalFinance.Shared.DTOs.Analysis.MonthlyBudgetReportDto> GetSpreadsheetBudgetReportAsync(string userId, string fileId, string? fileName = null, int? connectionId = null,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
-        public Task<PersonalFinance.Shared.DTOs.SpreadsheetAnalysis.SpreadsheetTransactionsDto> GetSpreadsheetTransactionsAsync(string userId, string fileId, string? fileName = null, int? connectionId = null,
+        public Task<PersonalFinance.Shared.DTOs.Analysis.SpreadsheetTransactionsDto> GetSpreadsheetTransactionsAsync(string userId, string fileId, string? fileName = null, int? connectionId = null,
             CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
     }

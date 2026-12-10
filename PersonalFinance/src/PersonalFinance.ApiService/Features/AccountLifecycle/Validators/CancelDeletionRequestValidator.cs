@@ -1,6 +1,6 @@
 using FluentValidation;
 using PersonalFinance.Shared.Constants;
-using PersonalFinance.Shared.DTOs.AccountDeletion;
+using PersonalFinance.Shared.DTOs.AccountLifecycle;
 
 namespace PersonalFinance.ApiService.Features.AccountLifecycle.Validators;
 

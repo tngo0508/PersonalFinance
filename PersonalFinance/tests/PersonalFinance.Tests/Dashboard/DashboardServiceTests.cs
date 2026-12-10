@@ -4,6 +4,7 @@ using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.DTOs.Dashboard;
 using PersonalFinance.Shared.Enums;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.Dashboard;
 
@@ -17,14 +18,6 @@ public class DashboardServiceTests
 
     private static readonly string[] ExpectedGoalNamesNewestFirst = ["Newer", "Older"];
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"Dashboard_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private static Task<DashboardSummaryDto> GetSummaryAsync(AppDbContext db, string userId = UserId)
     {
         return new DashboardService(db, TestBudgetDataProviderFactory.Create(db), TestCurrencyConverter.Create(db)).GetDashboardSummaryAsync(userId);
@@ -33,7 +26,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task EmptyAccount_ReturnsStructuredEmptySummary()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         DashboardSummaryDto summary = await GetSummaryAsync(db);
 
@@ -48,7 +41,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task Budget_WhenTwoAllocationsShareThePeriod_UsesTheNewestRecord()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetAllocations.AddRange(
             new UserBudgetAllocation { Id = 1, UserId = UserId, Period = "2026-10", MonthlyIncome = 4_000m },
             new UserBudgetAllocation { Id = 2, UserId = UserId, Period = "2026-10", MonthlyIncome = 5_000m },
@@ -63,7 +56,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task SavingsGoals_WhenCreatedAtTies_OrdersNewestRecordFirst()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var createdAt = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc);
         db.SavingsGoals.AddRange(
             new SavingsGoal { Id = 1, UserId = UserId, Name = "Older", TargetAmount = 100m, CreatedAt = createdAt },
@@ -78,7 +71,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task Summary_ExcludesOtherUsersAndSoftDeletedRecords()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.NetWorthParameters.Add(new NetWorthParameters { UserId = OtherUserId, StartingBalance = 1m });
         db.SavingsGoals.AddRange(
             new SavingsGoal { UserId = OtherUserId, Name = "Not mine", TargetAmount = 100m },
@@ -95,7 +88,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task Summary_DefaultSource_WhenSnapshotsExist_IsGoogleSheet()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(new SpreadsheetBudgetSnapshot
         {
             UserId = UserId,
@@ -119,7 +112,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task Summary_DefaultSource_WhenNoSnapshotsExist_IsBudgetTracker()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var plan = new MonthlyBudgetPlan { UserId = UserId, Year = 2026, Month = 10 };
         var category = new BudgetCategory { UserId = UserId, Name = "Salary", Kind = BudgetCategoryKind.Income };
         db.MonthlyBudgetPlans.Add(plan);
@@ -153,7 +146,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task Summary_WhenExplicitPreferenceSet_SwitchesActiveSourceAndTransactions()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         var snapshot = new SpreadsheetBudgetSnapshot
         {
@@ -242,7 +235,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task Summary_WhenActiveSourceHasNoMonth_MonthlyBudgetIsNullAndDoesNotUsePlanner()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetAllocations.Add(new UserBudgetAllocation
         {
             UserId = UserId,
@@ -266,7 +259,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task Summary_RecentActivity_WhenBudgetTracker_MapsIncomeAndExpenseSigns()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetSourcePreferences.Add(new UserBudgetSourcePreference
         {
             UserId = UserId,
@@ -313,7 +306,7 @@ public class DashboardServiceTests
     [Fact]
     public async Task Summary_RecentActivity_CarriesTheRawFields_SoWebCanWordThemInTheUsersLanguage()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetSourcePreferences.Add(new UserBudgetSourcePreference
         {
             UserId = UserId,

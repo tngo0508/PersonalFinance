@@ -21,14 +21,6 @@ public class SearchServiceTests
     private const string UserId = "search-user";
     private const string OtherUserId = "other-user";
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"Search_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private static SpreadsheetTransactionRecord Transaction(string description, DateTime date,
         string category = "Food", string userId = UserId) => new()
         {
@@ -81,7 +73,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_BudgetTrackerSource_MatchesTransactionDescriptionAndLinksToTrackerMonth()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.BudgetTransactions.Add(TrackerTransaction("Costco run", new DateOnly(2026, 8, 20), Category("Food")));
         await db.SaveChangesAsync();
 
@@ -98,7 +90,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_BudgetTrackerSource_MatchesTransactionsByCategoryName()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         BudgetCategory groceries = Category("Groceries");
         db.BudgetTransactions.AddRange(
             TrackerTransaction("Weekly shop", new DateOnly(2026, 10, 4), groceries),
@@ -113,7 +105,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_BudgetTrackerSource_DeletedCategoryStillNamesItsPastTransactions()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         BudgetCategory deletedCategory = Category("Gym");
         deletedCategory.IsDeleted = true;
         db.BudgetTransactions.Add(TrackerTransaction("Monthly fee", new DateOnly(2026, 6, 1), deletedCategory));
@@ -127,7 +119,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_BudgetTrackerSource_ExcludesDeletedTransactionsAndOtherAccounts()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         BudgetTransaction deleted = TrackerTransaction("Costco deleted", new DateOnly(2026, 10, 2), Category("Food"));
         deleted.IsDeleted = true;
         db.BudgetTransactions.AddRange(
@@ -145,7 +137,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_DefaultsToGoogleSheetWhenSyncedDataExists_AndNeverMixesSources()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.Add(Transaction("Costco sheet", new DateTime(2026, 10, 1)));
         db.BudgetTransactions.Add(TrackerTransaction("Costco tracker", new DateOnly(2026, 10, 2), Category("Food")));
         await db.SaveChangesAsync();
@@ -161,7 +153,7 @@ public class SearchServiceTests
     [InlineData(BudgetDataSource.GoogleSheet, "Costco sheet")]
     public async Task SearchAsync_FollowsTheStoredDataSourcePreference(BudgetDataSource source, string expected)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.Add(Transaction("Costco sheet", new DateTime(2026, 10, 1)));
         db.BudgetTransactions.Add(TrackerTransaction("Costco tracker", new DateOnly(2026, 10, 2), Category("Food")));
         db.UserBudgetSourcePreferences.Add(Prefer(source));
@@ -175,7 +167,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_SwitchingDataSource_ChangesResultsImmediately()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.Add(Transaction("Costco sheet", new DateTime(2026, 10, 1)));
         db.BudgetTransactions.Add(TrackerTransaction("Costco tracker", new DateOnly(2026, 10, 2), Category("Food")));
         await db.SaveChangesAsync();
@@ -194,7 +186,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_BudgetTrackerSource_FindsBudgetCategoriesByName()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.BudgetCategories.AddRange(
             Category("Groceries"),
             Category("Salary", BudgetCategoryKind.Income),
@@ -213,7 +205,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_BudgetTrackerSource_ExcludesDeletedCategoriesAndOtherAccounts()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         BudgetCategory deleted = Category("Gym old");
         deleted.IsDeleted = true;
         db.BudgetCategories.AddRange(Category("Gym"), deleted, Category("Gym theirs", userId: OtherUserId));
@@ -227,7 +219,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_BudgetTrackerSource_ReturnsFiveCategoriesOrderedByName()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         foreach (string? name in new[] { "Fun F", "Fun B", "Fun D", "Fun A", "Fun E", "Fun C" })
         {
             db.BudgetCategories.Add(Category(name));
@@ -243,7 +235,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_GoogleSheetSource_FindsDistinctSheetCategoryNames()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.AddRange(
             Transaction("Weekly shop", new DateTime(2026, 10, 1), "Groceries"),
             Transaction("Corner store", new DateTime(2026, 10, 2), "Groceries"),
@@ -262,7 +254,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_DoesNotMatchBudgetPlannerPeriods()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetAllocations.Add(new UserBudgetAllocation { UserId = UserId, Period = "2026-10" });
         await db.SaveChangesAsync();
 
@@ -278,7 +270,7 @@ public class SearchServiceTests
     [InlineData(BudgetDataSource.GoogleSheet)]
     public async Task SearchAsync_SearchesSavingsGoalsForEitherDataSource(BudgetDataSource source)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.Add(Goal("Emergency fund"));
         db.UserBudgetSourcePreferences.Add(Prefer(source));
         await db.SaveChangesAsync();
@@ -294,7 +286,7 @@ public class SearchServiceTests
     [InlineData("whole")]
     public async Task SearchAsync_MatchesTransactionDescriptionCaseInsensitiveAnywhere(string query)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.Add(Transaction("Costco Wholesale", new DateTime(2026, 10, 3)));
         await db.SaveChangesAsync();
 
@@ -306,7 +298,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_MatchesTransactionCategory()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.Add(Transaction("Weekly shop", new DateTime(2026, 10, 3), "Groceries"));
         await db.SaveChangesAsync();
 
@@ -318,7 +310,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_TransactionResult_HasDateAmountAndLinkToItsMonthInAnalysis()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.Add(Transaction("Costco", new DateTime(2026, 9, 14)));
         await db.SaveChangesAsync();
 
@@ -333,7 +325,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_ReturnsNewestTenTransactions()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         for (int day = 1; day <= 12; day++)
         {
             db.SpreadsheetTransactionRecords.Add(Transaction($"Coffee {day}", new DateTime(2026, 10, day)));
@@ -351,7 +343,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_ExcludesOtherAccountsAndSoftDeletedRecords()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SpreadsheetTransactionRecord deleted = Transaction("Costco deleted", new DateTime(2026, 10, 2));
         deleted.IsDeleted = true;
         SavingsGoal deletedGoal = Goal("Costco membership deleted");
@@ -372,7 +364,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_MatchesGoalNameOrDescription_OrderedByNameAndCapped()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.AddRange(
             Goal("Vacation"),
             Goal("Car", "Save for a vacation car"),
@@ -395,7 +387,7 @@ public class SearchServiceTests
     [InlineData(null)]
     public async Task SearchAsync_QueryShorterThanTwoCharacters_ReturnsNothing(string? query)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.Add(Transaction("Costco", new DateTime(2026, 10, 1)));
         db.SavingsGoals.Add(Goal("Car"));
         await db.SaveChangesAsync();
@@ -412,7 +404,7 @@ public class SearchServiceTests
     [InlineData("a_b", "Fee a_b", "Fee axb")]
     public async Task SearchAsync_WildcardCharactersMatchLiterally(string query, string literal, string wildcardOnly)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.AddRange(
             Transaction(literal, new DateTime(2026, 10, 2)),
             Transaction(wildcardOnly, new DateTime(2026, 10, 1)));
@@ -426,7 +418,7 @@ public class SearchServiceTests
     [Fact]
     public async Task SearchAsync_TrimsQuery()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.Add(Transaction("Costco", new DateTime(2026, 10, 1)));
         await db.SaveChangesAsync();
 

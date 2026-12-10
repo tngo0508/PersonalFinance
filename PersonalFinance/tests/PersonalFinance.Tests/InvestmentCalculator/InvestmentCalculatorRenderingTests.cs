@@ -533,9 +533,6 @@ public sealed partial class InvestmentCalculatorRenderingTests : IAsyncLifetime
                 : Task.FromResult(Scenarios);
         }
 
-        public Task<InvestmentScenarioDto> GetScenarioAsync(int id, CancellationToken cancellationToken = default) =>
-            Write<InvestmentScenarioDto>();
-
         public Task<InvestmentScenarioDto> CreateScenarioAsync(SaveInvestmentScenarioRequestDto request,
             CancellationToken cancellationToken = default) => Write<InvestmentScenarioDto>();
 

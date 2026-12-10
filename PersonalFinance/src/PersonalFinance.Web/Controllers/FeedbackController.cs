@@ -69,8 +69,7 @@ public class FeedbackController : Controller
             ModelState.AddModelError(string.Empty, _localizer["Feedback.Message.RateLimited"]);
             return View(nameof(Index), model);
         }
-        catch (Exception ex) when ((ex is Refit.ApiException or HttpRequestException or TaskCanceledException)
-                                   && !HttpContext.RequestAborted.IsCancellationRequested)
+        catch (Exception ex) when (ApiCallFailure.IsFailure(ex, HttpContext.RequestAborted))
         {
             _logger.LogWarning(ex, "Sending feedback failed.");
             ModelState.AddModelError(string.Empty,

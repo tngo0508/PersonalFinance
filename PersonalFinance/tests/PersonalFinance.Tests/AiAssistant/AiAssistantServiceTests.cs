@@ -27,14 +27,6 @@ public class AiAssistantServiceTests
     private const string UserId = "assistant-user";
     private const string OtherUserId = "other-assistant-user";
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"Assistant_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private static AiAssistantService CreateService(AppDbContext db, IChatClient? chatClient,
         IBudgetDataProvider? budgetData = null, Dictionary<string, string?>? settings = null,
         INewsService? news = null)
@@ -102,7 +94,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_WhenNoChatClient_ReturnsFallbackAndRecordsNoUsage()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         AiAssistantService service = CreateService(db, chatClient: null);
 
         // Act
@@ -117,7 +109,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_SendsCompactPromptAndRegistersTheFourFinancialTools()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         await SeedSavingsGoalsAsync(db);
         var fake = new FakeChatClient((_, _) => Reply("ok"));
         AiAssistantService service = CreateService(db, fake);
@@ -142,7 +134,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_SnapshotUsesTheLatestBudgetPeriod_LikeTheDashboard()
     {
         // Arrange: the older Period was edited more recently; "current" still means the latest Period.
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetAllocations.AddRange(
             new UserBudgetAllocation
             {
@@ -174,7 +166,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_UsesConfiguredMaxTokens()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("ok"));
         AiAssistantService service = CreateService(db, fake,
             settings: new Dictionary<string, string?> { ["OpenAI:MaxTokens"] = "150" });
@@ -190,7 +182,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_SavingsGoalsTool_ReturnsOnlyAuthenticatedUsersGoals()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         await SeedSavingsGoalsAsync(db);
         string? toolOutput = null;
         var fake = new FakeChatClient(async (_, options) =>
@@ -215,7 +207,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_WithFunctionInvocation_RunsToolLoopAndAnswersFromToolResult()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         await SeedSavingsGoalsAsync(db);
         int round = 0;
         string? toolResultSeenBySecondRound = null;
@@ -251,7 +243,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_NetWorthTool_ReturnsParametersOrSetupHint()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.NetWorthParameters.Add(new NetWorthParameters
         {
             UserId = UserId,
@@ -293,7 +285,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_TransactionsTool_FiltersByCategoryAndLimitsRows()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var budgetData = new FakeBudgetData(
             Tx("2026-03-04", 45.10m, "Grocery Store", "Food"),
             Tx("2026-03-10", 12.00m, "Bakery", "Food"),
@@ -338,7 +330,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_RecordsAggregatedUsageIncludingCachedTokens()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("ok", new UsageDetails
         {
             InputTokenCount = 1200,
@@ -364,7 +356,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_BoundsClientSuppliedHistory()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("ok"));
         AiAssistantService service = CreateService(db, fake);
         AiChatRequestDto request = Request("current question");
@@ -390,7 +382,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_WhenClientThrows_ReturnsFriendlyErrorWithoutExposingDetailsOrUsage()
     {
         // Arrange
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) =>
             Task.FromException<ChatResponse>(new InvalidOperationException("secret-api-failure")));
         AiAssistantService service = CreateService(db, fake);
@@ -407,7 +399,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_RecordsUsageAndAppliesCompletionLimitWithoutFinancialTools()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("Article summary", new UsageDetails
         {
             InputTokenCount = 1000,
@@ -430,7 +422,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_AllowsSixHundredOutputTokens_ByDefault_AndAsksForJson()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply(SummaryJson));
 
         await CreateService(db, fake, settings: new() { ["OpenAI:MaxTokens"] = "123" }).SummarizeArticleAsync(UserId,
@@ -449,7 +441,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_ReadsTheModelsJson_IntoTldrKeyPointsAndWhyItMatters_AndAPlainTextSummary()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply(SummaryJson));
 
         NewsArticleSummaryResponseDto result = await CreateService(db, fake).SummarizeArticleAsync(UserId,
@@ -466,7 +458,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_WhenTheModelAnswersProse_KeepsItAsTheTldrAndTheSummary()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("Futures fell after the vote, and yields eased."));
 
         NewsArticleSummaryResponseDto result = await CreateService(db, fake).SummarizeArticleAsync(UserId,
@@ -481,7 +473,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_WithAnArticleOfTheFeed_SummarizesTheTextTheFeedProvides_AndReportsItsCoverage()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply(SummaryJson));
         var news = new FakeNewsService(new NewsArticleText("Futures fall", "The full body of the story.",
             NewsSummaryCoverage.FullArticle));
@@ -499,7 +491,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_WithAnArticleTheFeedDoesNotKnow_SummarizesTheRequestsText_AsAnExcerpt()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply(SummaryJson));
         var news = new FakeNewsService(null);
 
@@ -513,7 +505,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_WithOnlyATitle_ReportsTheHeadlineOnly_AndTellsTheModelSo()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply(SummaryJson));
 
         NewsArticleSummaryResponseDto result = await CreateService(db, fake).SummarizeArticleAsync(UserId,
@@ -526,7 +518,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_WhenSummarizationIsUnavailable_ReportsNoCoverage()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NewsArticleSummaryResponseDto result = await CreateService(db, chatClient: null).SummarizeArticleAsync(UserId,
             new NewsArticleSummaryRequestDto { Title = "Futures fall" });
@@ -539,7 +531,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_TruncatesLongDescriptionTo4000CharactersWithEllipsis()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("Article summary"));
         AiAssistantService service = CreateService(db, fake);
         string description = new string('a', 3999) + "bc";
@@ -558,7 +550,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_KeepsDescriptionOf4000CharactersUnchanged()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("Article summary"));
         AiAssistantService service = CreateService(db, fake);
         string description = new string('a', 4000);
@@ -577,7 +569,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SendChatMessageAsync_UnchangedDataProducesIdenticalCompactSnapshots()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         await SeedSavingsGoalsAsync(db);
         var fake = new FakeChatClient((_, _) => Reply("ok"));
         AiAssistantService service = CreateService(db, fake);
@@ -593,7 +585,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SendChatMessageAsync_WhenUserChoseVietnamese_AsksForRepliesInVietnamese()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = "vi" });
         await db.SaveChangesAsync();
         var fake = new FakeChatClient((_, _) => Reply("ok"));
@@ -613,7 +605,7 @@ public class AiAssistantServiceTests
     public async Task SendChatMessageAsync_WhenLanguageIsUnsetEnglishOrUnsupported_AsksForRepliesInEnglish(
         string? storedLanguage)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         if (storedLanguage is not null)
         {
             db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = storedLanguage });
@@ -645,7 +637,7 @@ public class AiAssistantServiceTests
     [MemberData(nameof(NonDefaultAppLanguages))]
     public async Task SendChatMessageAsync_EverySupportedWebLanguageGetsItsOwnReplyLanguage(string code)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = code });
         await db.SaveChangesAsync();
         var fake = new FakeChatClient((_, _) => Reply("ok"));
@@ -661,7 +653,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SendChatMessageAsync_UsesOnlyTheAuthenticatedUsersLanguage()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserPreferences.Add(new UserPreference { UserId = OtherUserId, Language = "vi" });
         db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = "vi", IsDeleted = true });
         await db.SaveChangesAsync();
@@ -678,7 +670,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SendChatMessageAsync_ModelReply_HasNoFixedText()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         AiAssistantService service = CreateService(db, new FakeChatClient((_, _) => Reply("ok")));
 
         AiChatResponseDto response = await service.SendChatMessageAsync(UserId, Request("Budget?"));
@@ -690,7 +682,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SendChatMessageAsync_FixedReplies_CarryTheirKeys()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         AiChatResponseDto noKey = await CreateService(db, chatClient: null).SendChatMessageAsync(UserId, Request("Budget?"));
         AiChatResponseDto failed = await CreateService(db,
@@ -709,7 +701,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_WhenUserChoseVietnamese_AsksForAVietnameseSummary()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = "vi" });
         await db.SaveChangesAsync();
         var fake = new FakeChatClient((_, _) => Reply("Tóm tắt"));
@@ -726,7 +718,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_WithoutALanguage_AsksForAnEnglishSummary()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var fake = new FakeChatClient((_, _) => Reply("Summary"));
 
         await CreateService(db, fake).SummarizeArticleAsync(UserId,
@@ -738,7 +730,7 @@ public class AiAssistantServiceTests
     [Fact]
     public async Task SummarizeArticleAsync_FixedMessages_CarryTheirKeys()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var request = new NewsArticleSummaryRequestDto { Title = "Fed holds rates" };
 
         NewsArticleSummaryResponseDto noKey = await CreateService(db, chatClient: null)

@@ -1,4 +1,3 @@
-using PersonalFinance.Tests.TestSupport;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using PersonalFinance.ApiService.Features.BudgetTracker;
@@ -8,6 +7,7 @@ using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.Constants;
 using PersonalFinance.Shared.DTOs.BudgetTracker;
 using PersonalFinance.Shared.Enums;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.BudgetTracker;
 
@@ -19,18 +19,10 @@ public class MonthlyBudgetTransactionTests
     private const string UserId = "user-transactions";
     private const string OtherUserId = "other-user";
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"BudgetTransactions_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     [Fact]
     public async Task Transactions_ArePartitionedStrictlyByCalendarMonth()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -100,7 +92,7 @@ public class MonthlyBudgetTransactionTests
     [Fact]
     public async Task Transaction_TypeFollowsCategoryKind()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -133,7 +125,7 @@ public class MonthlyBudgetTransactionTests
     [Fact]
     public async Task EditingTransactionDate_MovesItToNewMonthAutomatically()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -171,7 +163,7 @@ public class MonthlyBudgetTransactionTests
     [Fact]
     public async Task CannotCreateOrAssignTransaction_ToArchivedCategory()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -215,7 +207,7 @@ public class MonthlyBudgetTransactionTests
     [Fact]
     public async Task Transaction_OwnershipIsolation_PreventsCrossUserAccess()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
         await service.EnsureDefaultCategoriesAsync(OtherUserId);
@@ -259,7 +251,7 @@ public class MonthlyBudgetTransactionTests
     [Fact]
     public async Task UpdateTransaction_SetsUpdatedAt_AndDeleteSoftDeletes()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -296,7 +288,7 @@ public class MonthlyBudgetTransactionTests
     [Fact]
     public async Task CreateTransaction_InArchivedCategory_IsRejectedWithTheArchivedCategoryKey()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         BudgetCategoryDto category = await service.CreateCategoryAsync(UserId, new SaveCategoryRequest
         {
@@ -322,7 +314,7 @@ public class MonthlyBudgetTransactionTests
     [Fact]
     public async Task DeleteTransaction_Unknown_IsRejectedWithTheNotFoundKeyAnd404()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
 
         ApiErrorException ex = await Assert.ThrowsAsync<ApiErrorException>(() =>

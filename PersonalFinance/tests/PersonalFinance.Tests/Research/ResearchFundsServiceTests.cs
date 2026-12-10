@@ -31,9 +31,6 @@ public class ResearchFundsServiceTests
     private static readonly TrackedFund Vti = new("VTI", "Vanguard Total Stock Market ETF", null);
     private static readonly TrackedFund Iwm = new("IWM", "iShares Russell 2000 ETF", null);
 
-    private static AppDbContext CreateContext(string name) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(name).Options);
-
     private static ResearchService CreateService(AppDbContext db, StubNportHandler handler, params TrackedFund[] funds) =>
         CreateService(db, handler, null, funds);
 
@@ -74,7 +71,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_KeepsTheTop25HoldingsOfACategory_AndSumsTheRestIntoOther()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         var handler = new StubNportHandler();
         // 30 common stocks summing to 93% of net assets: holding i is i x 0.2%.
         List<Holding> stocks = Enumerable.Range(1, 30).Select(i => new Holding($"Stock {i}", "EC", i * 0.2m)).ToList();
@@ -110,7 +107,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_FindsASeriesThroughTheFundTickerList_AndReadsItsFilingsBySeriesId()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         var handler = new StubNportHandler();
         handler.Tickers.Add((36405, "S000002848", "C000007808", "VTI"));
         handler.AddFiling("S000002848", "0000036405-26-000010", "2026-05-28", "2026-03-31", "S000002848",
@@ -128,7 +125,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_WhenOneFundIsMissingAQuarter_KeepsTheOtherFundsOfThatQuarter()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         var handler = new StubNportHandler();
         handler.Tickers.Add((36405, "S000002848", "C000007808", "VTI"));
         handler.Tickers.Add((1100663, "S000004344", "C000012074", "IWM"));
@@ -154,7 +151,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_LeavesOutReportsBeforeTheFirstQuarter_AndTakesAnAmendmentOverItsOriginal()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         var handler = new StubNportHandler();
         handler.AddFiling("884394", "0000884394-19-000001", "2019-11-18", "2019-09-30", null, [new Holding("Old", "EC", 1m)]);
         handler.AddFiling("884394", "0000884394-20-000001", "2020-02-28", "2019-12-31", null, [new Holding("Original", "EC", 1m)]);
@@ -170,7 +167,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_PlacesAReportInTheCalendarQuarterOfItsDate_AndReadsTheAssetConditionalCategory()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         var handler = new StubNportHandler();
         // A fund whose fiscal quarters end in January, April, July and October (as VT's do).
         handler.AddFiling("884394", "0000884394-26-000001", "2026-09-28", "2026-07-31", null,
@@ -185,7 +182,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_TidiesHoldingNames_CollapsingRunsOfSpaces_AndTitleCasingCapitals()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         var handler = new StubNportHandler();
         handler.AddFiling("884394", "0000884394-26-000001", "2026-09-28", "2026-07-31", null,
             [new Holding("MSCI EAFE         Sep26", "DE", 0.1m), new Holding("TOYOTA MOTOR CORP", "EC", 1m)]);
@@ -202,14 +199,14 @@ public class ResearchFundsServiceTests
         string database = $"Funds_{Guid.NewGuid():N}";
         var handler = new StubNportHandler();
         handler.AddFiling("884394", "0000884394-26-000001", "2026-02-26", "2025-12-31", null, [new Holding("Apple Inc", "EC", 7m)]);
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await RefreshAndReadAsync(CreateService(db, handler, Spy));
         }
 
         handler.AddFiling("884394", "0000884394-26-000002", "2026-05-28", "2026-03-31", null, [new Holding("Apple Inc", "EC", 6m)]);
         handler.Requests.Clear();
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         FundsSnapshotDto snapshot = await RefreshAndReadAsync(CreateService(later, handler, Spy));
 
         Assert.Equal(["2025 Q4", "2026 Q1"], snapshot.Periods);
@@ -221,7 +218,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_ReadsAMutualFundThroughTheFundTickerList_AndKeepsEachFundsRole()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         var handler = new StubNportHandler();
         // A mutual fund share class is in SEC's fund ticker list like an ETF's, under its series.
         handler.Tickers.Add((819118, "S000006027", "C000100045", "FXAIX"));
@@ -250,13 +247,13 @@ public class ResearchFundsServiceTests
             [new Holding("Apple Inc", "EC", 4m)], cik: 36405);
         handler.AddFiling("S000002848", "0000036405-26-000001", "2026-02-27", "2025-12-31", "S000002848",
             [new Holding("Apple Inc", "EC", 6m)], cik: 36405);
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await RefreshAndReadAsync(CreateService(db, handler, Spy));
         }
 
         handler.Requests.Clear();
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         FundsSnapshotDto snapshot = await RefreshAndReadAsync(CreateService(later, handler, Spy, Vti));
 
         Assert.Equal(["2019 Q4", "2025 Q4"], snapshot.Periods);
@@ -285,7 +282,7 @@ public class ResearchFundsServiceTests
                 stop.Cancel();
             }
         };
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 CreateService(db, handler, Spy, Vti).RefreshAsync(cancellationToken: stop.Token));
@@ -293,7 +290,7 @@ public class ResearchFundsServiceTests
 
         handler.OnRequest = null;
         handler.Requests.Clear();
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         FundsSnapshotDto snapshot = await RefreshAndReadAsync(CreateService(later, handler, Spy, Vti));
 
         Assert.Equal(["SPY", "VTI"], Assert.Single(snapshot.Values).Funds.Select(f => f.Ticker));
@@ -306,7 +303,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_WhenSecHasNoFilings_FailsAndStaysNeverLoaded()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         ResearchService service = CreateService(db, new StubNportHandler(), Spy);
 
         ResearchRefreshSummary summary = await service.RefreshAsync();
@@ -318,7 +315,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_WithNoFundsConfigured_NeitherBuildsNorFailsTheFunds()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
 
         ResearchRefreshSummary summary = await CreateService(db, new StubNportHandler()).RefreshAsync();
 
@@ -329,7 +326,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_SendsTheConfiguredUserAgent_OnEveryNportRequest()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         var handler = new StubNportHandler();
         handler.AddFiling("884394", "0000884394-26-000001", "2026-02-26", "2025-12-31", null, [new Holding("Apple Inc", "EC", 7m)]);
 
@@ -369,7 +366,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_BuildsTheOverlapByWeight_TheSumOfTheSmallerWeightOfEachSharedSecurity()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         AddSpy(handler, "0000884394-26-000001", "2026-05-28", "2026-03-31",
             new Holding("NVIDIA CORP", "EC", 7m, Cusip: "67066G104"),
@@ -402,7 +399,7 @@ public class ResearchFundsServiceTests
     {
         // The count-vs-weight trap (VTI and SCHD on real data: 97% of SCHD's holdings by count, 7% by weight). Every
         // one of the first fund's holdings is in the second, but at a tiny weight there.
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         string[] cusips = ["191216100", "742718109", "717081103", "458140100"];
         AddSpy(handler, "0000884394-26-000001", "2026-05-28", "2026-03-31",
@@ -421,7 +418,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_MatchesByIsinElseCusip_SumsRepeatedLines_AndLeavesOutCashCollateralAndUnidentifiedHoldings()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         AddSpy(handler, "0000884394-26-000001", "2026-05-28", "2026-03-31",
             // Matched by ISIN although the CUSIPs as reported differ.
@@ -449,7 +446,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_KeepsTwoSecuritiesWithOneNameApart_SuchAsTwoShareClasses()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         Holding[] alphabet =
         [
@@ -476,7 +473,7 @@ public class ResearchFundsServiceTests
         AddSpy(handler, "0000884394-26-000001", "2026-02-26", "2025-12-31", new Holding("Apple Inc", "EC", 9m, Cusip: "037833100"));
         AddSpy(handler, "0000884394-26-000002", "2026-05-28", "2026-03-31", new Holding("Apple Inc", "EC", 7m, Cusip: "037833100"));
         AddVti(handler, "0000036405-26-000001", "2026-05-29", "2026-03-31", new Holding("Apple Inc", "EC", 6m, Cusip: "037833100"));
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             FundOverlapSnapshotDto first = await RefreshOverlapAsync(CreateService(db, handler, Spy, Vti));
             Assert.Equal(6m, Assert.Single(first.Pairs).Overlap);
@@ -485,7 +482,7 @@ public class ResearchFundsServiceTests
 
         // Nothing new: the stored overlap is kept and no report is downloaded.
         handler.Requests.Clear();
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await CreateService(db, handler, Spy, Vti).RefreshAsync();
         }
@@ -493,7 +490,7 @@ public class ResearchFundsServiceTests
 
         // SPY files a newer report: the overlap is rebuilt from it and VTI's latest.
         AddSpy(handler, "0000884394-26-000003", "2026-08-27", "2026-06-30", new Holding("Apple Inc", "EC", 5m, Cusip: "037833100"));
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         FundOverlapSnapshotDto rebuilt = await RefreshOverlapAsync(CreateService(later, handler, Spy, Vti));
 
         Assert.Equal(5m, Assert.Single(rebuilt.Pairs).Overlap);
@@ -504,7 +501,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_WithFewerThanTwoReadableFunds_FailsTheOverlapAndLeavesItNeverLoaded()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         AddSpy(handler, "0000884394-26-000001", "2026-05-28", "2026-03-31", new Holding("Apple Inc", "EC", 7m, Cusip: "037833100"));
         AddVti(handler, "0000036405-26-000001", "2026-05-29", "2026-03-31", new Holding("Apple Inc", "EC", 6m, Cusip: "037833100"));
@@ -520,7 +517,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_NeverStoresLogsOrReturnsASecurityIdentifier()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         Holding[] holdings =
         [
@@ -597,7 +594,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_AssignsAFilingsThreeReturnsToItsReportMonthAndTheTwoBefore_TakingTheTickersClass()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         // VTI's series reports six classes; only the ETF class (C000007808, from the ticker list) is VTI's.
         handler.AddFiling(VtiSeries, "0000036405-26-000001", "2026-05-29", "2026-03-31", VtiSeries,
@@ -624,14 +621,14 @@ public class ResearchFundsServiceTests
         // An amendment for the same quarter corrects December.
         handler.AddFiling("884394", "0000884394-26-000002", "2026-03-10", "2025-12-31", null,
             [new Holding("Apple Inc", "EC", 7m)], formType: "NPORT-P/A", returns: Class(null, 1m, null, 3.5m));
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             FundReturnsSnapshotDto snapshot = await RefreshReturnsAsync(CreateReturnsService(db, handler, null, Spy));
             Assert.Equal([1m, null, 3.5m], Assert.Single(snapshot.Funds).Returns);
         }
 
         handler.Requests.Clear();
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         await RefreshReturnsAsync(CreateReturnsService(later, handler, null, Spy));
         Assert.DoesNotContain(handler.Requests, url => url.EndsWith("primary_doc.xml", StringComparison.Ordinal));
     }
@@ -639,7 +636,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_JoinsQqqsTrustReturnsToItsEtfClass_AcrossThe2025Conversion()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         handler.Tickers.Add((1067839, "S000101292", "C000271435", "QQQ"));
         // The trust reported one return with no class; after the conversion the ETF class reports under the same filer.
@@ -658,7 +655,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_PrecomputesEachWindowsFiguresAndCorrelations_AsComputedByHand()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         handler.Tickers.Add((1100663, "S000004344", "C000012074", "IWM"));
         // Twelve months to June 2026. SPY alternates +2% and -1%; VTI moves twice as far the same way; IWM the opposite way.
@@ -699,7 +696,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_WhenTheFedsRatesCannotBeRead_StillBuildsTheReturns_WithoutSharpeRatios()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         decimal[] spy = [2, -1, 2, -1, 2, -1, 2, -1, 2, -1, 2, -1];
         string[] reportDates = ["2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30"];
@@ -760,7 +757,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_TotalsEachFundsCountriesAndCurrencies_OverEveryHolding_WithCollateralLeftOut()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = OverlapHandler();
         // 27 US holdings of 3% (the top 25 of the category and two more) and three smaller Japanese holdings of 2%,
         // outside the top 25; cash collateral of 10% flagged as an attribute (as IWM files it), and a 0.5% future with
@@ -791,20 +788,20 @@ public class ResearchFundsServiceTests
         string database = $"Funds_{Guid.NewGuid():N}";
         StubNportHandler handler = OverlapHandler();
         AddSpy(handler, "0000884394-26-000001", "2026-05-28", "2026-03-31", new Holding("Apple Inc", "EC", 7m, Country: "US", Currency: "USD"));
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await RefreshExposureAsync(CreateService(db, handler, Spy));
         }
 
         handler.Requests.Clear();
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await CreateService(db, handler, Spy).RefreshAsync();
         }
         Assert.DoesNotContain(handler.Requests, url => url.EndsWith("primary_doc.xml", StringComparison.Ordinal));
 
         AddSpy(handler, "0000884394-26-000002", "2026-08-27", "2026-06-30", new Holding("Shell Plc", "EC", 4m, Country: "GB", Currency: "GBP"));
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         FundExposureDto spy = Assert.Single((await RefreshExposureAsync(CreateService(later, handler, Spy))).Funds);
         Assert.Equal([("GB", 4m)], spy.Countries.Select(c => (c.Code, c.Percent)));
         Assert.Equal("0000884394-26-000002", spy.Accession);
@@ -907,7 +904,7 @@ public class ResearchFundsServiceTests
     [Fact]
     public async Task RefreshAsync_PlacesStocksByIndustry_AndTheRestByCountryBondTypeAndCash()
     {
-        await using AppDbContext db = CreateContext($"Funds_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Funds_{Guid.NewGuid():N}");
         StubNportHandler handler = IndustriesHandler();
         // Twelve banks of 1% to 1.2% by 0.02 (eleven of them first, so the twelfth decides the top 10), Apple, TSMC
         // (Taiwan, a 20-F filer), Tencent in two lines and Samsung (no SEC filer: its ADR registrant is not the
@@ -969,7 +966,7 @@ public class ResearchFundsServiceTests
         StubNportHandler handler = IndustriesHandler();
         AddSpy(handler, "0000884394-26-000001", "2026-08-27", "2026-06-30",
             new Holding("Exxon Mobil Corp", "EC", 3m, Country: "US"), new Holding("Apple Inc", "EC", 7m, Country: "US"));
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             FundIndustriesDto before = Assert.Single((await RefreshIndustriesAsync(CreateIndustriesService(db, handler))).Funds);
             Assert.Equal([("US", 3m)], before.Unclassified.Select(c => (c.Country, c.Percent)));
@@ -977,7 +974,7 @@ public class ResearchFundsServiceTests
 
         // The same report, with the override configured: the dataset is rebuilt without a newer filing.
         handler.Requests.Clear();
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         FundIndustriesSnapshotDto snapshot = await RefreshIndustriesAsync(CreateIndustriesService(later, handler,
             [new IssuerCikOverride("EXXON MOBIL CORPORATION", ExxonCik)]));
 
@@ -995,7 +992,7 @@ public class ResearchFundsServiceTests
         StubNportHandler handler = IndustriesHandler();
         AddSpy(handler, "0000884394-26-000001", "2026-08-27", "2026-06-30",
             new Holding("Apple Inc", "EC", 7m, Country: "US"), new Holding("Bank 1 Corp", "EC", 1m, Country: "US"));
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             // The Sectors refresh has read Bank 1's submissions already.
             await new ResearchSnapshotStore(db, new FixedTimeProvider(Now)).StoreAsync(ResearchDatasets.SecFilers, "2025",
@@ -1009,7 +1006,7 @@ public class ResearchFundsServiceTests
         Assert.Equal(["https://data.sec.gov/submissions/CIK0000320193.json"],
             handler.Requests.Where(url => url.Contains("/submissions/", StringComparison.Ordinal)));
         handler.Requests.Clear();
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await CreateIndustriesService(db, handler).RefreshAsync();
         }
@@ -1020,7 +1017,7 @@ public class ResearchFundsServiceTests
         // A newer report is read, and only its new filer's submissions are.
         AddSpy(handler, "0000884394-26-000002", "2026-11-26", "2026-09-30",
             new Holding("Apple Inc", "EC", 6m, Country: "US"), new Holding("Bank 2 Corp", "EC", 2m, Country: "US"));
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         FundIndustriesDto spy = Assert.Single((await RefreshIndustriesAsync(CreateIndustriesService(later, handler))).Funds);
         Assert.Equal([6m, 2m], spy.Industries.Select(i => i.Percent));
         Assert.Equal(["https://data.sec.gov/submissions/CIK0000001002.json"],
@@ -1034,7 +1031,7 @@ public class ResearchFundsServiceTests
         StubNportHandler handler = IndustriesHandler();
         AddSpy(handler, "0000884394-26-000001", "2026-08-27", "2026-06-30",
             new Holding("Bank 1 Corp", "EC", 1m, Country: "US"), new Holding("Apple Inc", "EC", 7m, Country: "US"));
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             FundIndustriesSnapshotDto first = await RefreshIndustriesAsync(CreateIndustriesService(db, handler,
                 submissionsPerRefresh: 1));
@@ -1045,7 +1042,7 @@ public class ResearchFundsServiceTests
             Assert.EndsWith("+unread", first.Signature, StringComparison.Ordinal);
         }
 
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         FundIndustriesSnapshotDto second = await RefreshIndustriesAsync(CreateIndustriesService(later, handler,
             submissionsPerRefresh: 1));
         Assert.Equal([7m, 1m], Assert.Single(second.Funds).Industries.Select(i => i.Percent));

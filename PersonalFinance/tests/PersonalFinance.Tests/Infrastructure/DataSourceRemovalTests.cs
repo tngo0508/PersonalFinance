@@ -20,14 +20,6 @@ public class DataSourceRemovalTests
     private const string OtherUserId = "removal-other";
     private static readonly DateTimeOffset Now = new(2026, 10, 24, 12, 0, 0, TimeSpan.Zero);
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"DataSourceRemoval_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     /// <summary>Two synced months (one with two snapshots) and three synced transactions.</summary>
     private static GoogleDriveConnection SeedSheet(AppDbContext db, string userId)
     {
@@ -86,7 +78,7 @@ public class DataSourceRemovalTests
     [Fact]
     public async Task GetDataSummaries_CountsDistinctMonthsAndTransactions_PerSource_ForThisUserOnly()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SeedSheet(db, UserId);
         SeedTracker(db, UserId);
         SeedSheet(db, OtherUserId);
@@ -116,7 +108,7 @@ public class DataSourceRemovalTests
     [Fact]
     public async Task GetDataSummaries_ForANewUser_ReportsNoData()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         List<BudgetDataSourceSummaryDto>
             summaries = await new BudgetDataSourceService(db).GetDataSummariesAsync(UserId);
@@ -127,7 +119,7 @@ public class DataSourceRemovalTests
     [Fact]
     public async Task RemoveGoogleSheet_SoftDeletesSyncedData_KeepsDriveConnectionAndTracker_AndOtherUsers()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         GoogleDriveConnection connection = SeedSheet(db, UserId);
         SeedTracker(db, UserId);
         SeedSheet(db, OtherUserId);
@@ -151,7 +143,7 @@ public class DataSourceRemovalTests
     [Fact]
     public async Task RemoveGoogleSheet_WhenPreferenceIsGoogleSheet_ClearsIt_SoTheDefaultPicksTheTracker()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SeedSheet(db, UserId);
         SeedTracker(db, UserId);
         SeedPreference(db, UserId, BudgetDataSource.GoogleSheet);
@@ -171,7 +163,7 @@ public class DataSourceRemovalTests
     [Fact]
     public async Task RemoveBudgetTracker_WhenPreferenceIsBudgetTracker_ClearsIt_SoTheDefaultPicksTheSheet()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SeedSheet(db, UserId);
         SeedTracker(db, UserId);
         SeedPreference(db, UserId, BudgetDataSource.BudgetTracker);
@@ -188,7 +180,7 @@ public class DataSourceRemovalTests
     [Fact]
     public async Task RemovingTheOtherSource_KeepsTheStoredPreference_ButStillSignalsAChange()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SeedSheet(db, UserId);
         SeedTracker(db, UserId);
         SeedPreference(db, UserId, BudgetDataSource.BudgetTracker);
@@ -208,7 +200,7 @@ public class DataSourceRemovalTests
     [Fact]
     public async Task SettingASourceAfterItsPreferenceWasCleared_StoresANewPreference()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SeedTracker(db, UserId);
         SeedPreference(db, UserId, BudgetDataSource.BudgetTracker);
         await db.SaveChangesAsync();
@@ -226,7 +218,7 @@ public class DataSourceRemovalTests
     [Fact]
     public async Task RemoveBudgetTracker_SoftDeletesEverything_KeepsSheetAndOtherUsers()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SeedSheet(db, UserId);
         SeedTracker(db, UserId);
         SeedTracker(db, OtherUserId);
@@ -250,7 +242,7 @@ public class DataSourceRemovalTests
     [Fact]
     public async Task AfterRemovingTheBudgetTracker_OpeningItSeedsTheDefaultCategoriesAgain()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var budget = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await budget.EnsureDefaultCategoriesAsync(UserId);
         await budget.CreateCategoryAsync(UserId,
@@ -266,7 +258,7 @@ public class DataSourceRemovalTests
     [Fact]
     public async Task ArchivingEveryCategory_WhileTransactionsRemain_DoesNotSeedTheDefaults()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         SeedTracker(db, UserId);
         await db.SaveChangesAsync();
         var budget = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));

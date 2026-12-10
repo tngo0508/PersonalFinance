@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PersonalFinance.ApiService.Infrastructure;
 using PersonalFinance.Shared.Constants;
-using PersonalFinance.Shared.DTOs.AccountDeletion;
+using PersonalFinance.Shared.DTOs.AccountLifecycle;
 using PersonalFinance.Shared.Helpers;
 
 namespace PersonalFinance.ApiService.Features.AccountLifecycle;

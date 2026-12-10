@@ -3,6 +3,7 @@ using PersonalFinance.ApiService.Features.Dashboard;
 using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.DTOs.Dashboard;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.Dashboard;
 
@@ -14,14 +15,6 @@ public class DashboardDriveConnectionTests
     private const string UserId = "drive-user";
     private const string OtherUserId = "other-drive-user";
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"DashboardDrive_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private static Task<DashboardSummaryDto> GetSummaryAsync(AppDbContext db)
     {
         return new DashboardService(db, TestBudgetDataProviderFactory.Create(db), TestCurrencyConverter.Create(db)).GetDashboardSummaryAsync(UserId);
@@ -30,7 +23,7 @@ public class DashboardDriveConnectionTests
     [Fact]
     public async Task UserWithConnection_IsConnected()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.GoogleDriveConnections.Add(new GoogleDriveConnection { UserId = UserId, FolderId = "folder" });
         await db.SaveChangesAsync();
 
@@ -42,7 +35,7 @@ public class DashboardDriveConnectionTests
     [Fact]
     public async Task UserWithConnectionNeedingReauth_IsStillConnected()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.GoogleDriveConnections.Add(new GoogleDriveConnection
         {
             UserId = UserId,
@@ -60,7 +53,7 @@ public class DashboardDriveConnectionTests
     [Fact]
     public async Task UserWithoutConnection_IsNotConnected()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         DashboardSummaryDto summary = await GetSummaryAsync(db);
 
@@ -70,7 +63,7 @@ public class DashboardDriveConnectionTests
     [Fact]
     public async Task AnotherUsersConnection_IsIgnored()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.GoogleDriveConnections.Add(new GoogleDriveConnection { UserId = OtherUserId, FolderId = "folder" });
         await db.SaveChangesAsync();
 
@@ -82,7 +75,7 @@ public class DashboardDriveConnectionTests
     [Fact]
     public async Task SoftDeletedConnection_IsIgnored()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.GoogleDriveConnections.Add(new GoogleDriveConnection
         {
             UserId = UserId,

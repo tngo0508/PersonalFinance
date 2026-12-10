@@ -19,21 +19,13 @@ public class AccountDeletionServiceTests
     private const string OtherUserId = "staying-user";
     private static readonly DateTimeOffset Now = new(2026, 10, 22, 12, 0, 0, 123, TimeSpan.Zero);
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"AccountDeletion_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private static AccountDeletionService CreateService(AppDbContext db, DateTimeOffset? now = null) =>
         new(db, new FixedTimeProvider(now ?? Now));
 
     [Fact]
     public async Task Request_HidesEveryUserOwnedRow_WithOneStamp_AndLeavesOtherAccountsAlone()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserDataSeed.OneOfEverything(db, UserId, "leaving");
         UserDataSeed.OneOfEverything(db, OtherUserId, "staying");
         await db.SaveChangesAsync();
@@ -58,7 +50,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public void HiddenEntityTypes_CoverEveryUserOwnedEntity_ExceptTheAiSpendLedger()
     {
-        using AppDbContext db = CreateContext();
+        using AppDbContext db = TestDb.CreateContext();
 
         IReadOnlyList<Type> hidden = CreateService(db).HiddenEntityTypes();
 
@@ -72,7 +64,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Request_LocksTheAccountOut_EndsItsSessions_AndStoresOnlyTheTokenHash()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Users.Add(new IdentityUser { Id = UserId, LockoutEnabled = false, SecurityStamp = "old-stamp" });
         await db.SaveChangesAsync();
 
@@ -95,7 +87,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Request_TheLastAdmin_IsRefused_AndChangesNothing()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserDataSeed.OneOfEverything(db, UserId, "admin");
         AddAdmin(db, UserId);
         await db.SaveChangesAsync();
@@ -112,7 +104,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Request_AnAdmin_WhenAnotherAdminStays_IsAccepted()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Users.AddRange(new IdentityUser { Id = UserId }, new IdentityUser { Id = OtherUserId });
         AddAdmin(db, UserId, OtherUserId);
         await db.SaveChangesAsync();
@@ -125,7 +117,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Request_AnAdmin_WhenTheOnlyOtherAdminIsLeavingToo_IsRefused()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Users.AddRange(new IdentityUser { Id = UserId }, new IdentityUser { Id = OtherUserId });
         AddAdmin(db, UserId, OtherUserId);
         await db.SaveChangesAsync();
@@ -140,7 +132,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Request_Twice_IsRefusedTheSecondTime()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Users.Add(new IdentityUser { Id = UserId });
         await db.SaveChangesAsync();
         AccountDeletionService service = CreateService(db);
@@ -155,7 +147,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Request_UnknownAccount_IsNotFound()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         DeletionRequestResult result = await CreateService(db).RequestAsync("nobody");
 
@@ -166,7 +158,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Cancel_RestoresExactlyTheRowsTheRequestHid_AndEndsTheLockout()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserDataSeed.OneOfEverything(db, UserId, "leaving");
         var deletedEarlier = new SavingsGoal { UserId = UserId, Name = "Deleted in March" };
         deletedEarlier.SoftDelete();
@@ -193,7 +185,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Cancel_WorksOnlyOnce()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Users.Add(new IdentityUser { Id = UserId });
         await db.SaveChangesAsync();
         AccountDeletionService service = CreateService(db);
@@ -206,7 +198,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Cancel_AfterTheGracePeriod_DoesNothing()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserDataSeed.OneOfEverything(db, UserId, "leaving");
         await db.SaveChangesAsync();
         string token = (await CreateService(db).RequestAsync(UserId)).CancelToken!;
@@ -221,7 +213,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Cancel_WithAnUnknownToken_DoesNothing()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Users.Add(new IdentityUser { Id = UserId });
         await db.SaveChangesAsync();
         await CreateService(db).RequestAsync(UserId);
@@ -233,7 +225,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Request_And_Cancel_RotateTheConcurrencyStamp()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Users.Add(new IdentityUser { Id = UserId, ConcurrencyStamp = "original" });
         await db.SaveChangesAsync();
         AccountDeletionService service = CreateService(db);
@@ -249,7 +241,7 @@ public class AccountDeletionServiceTests
     [Fact]
     public async Task Cancel_OfAPurgedRequest_DoesNothing()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.Users.Add(new IdentityUser { Id = UserId });
         await db.SaveChangesAsync();
         AccountDeletionService service = CreateService(db);

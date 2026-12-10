@@ -1,12 +1,12 @@
-using PersonalFinance.Tests.TestSupport;
-using PersonalFinance.Shared.Constants;
 using Microsoft.EntityFrameworkCore;
 using PersonalFinance.ApiService.Features.BudgetTracker;
 using PersonalFinance.ApiService.Infrastructure;
 using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
+using PersonalFinance.Shared.Constants;
 using PersonalFinance.Shared.DTOs.BudgetTracker;
 using PersonalFinance.Shared.Enums;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.BudgetTracker;
 
@@ -18,18 +18,10 @@ public class MonthlyBudgetSheetCalculationTests
     private const string UserId = "user-sheet-math";
     private const string OtherUserId = "other-user";
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"BudgetSheet_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     [Fact]
     public async Task GetSheet_SeedsDefaultCategories_WhenUserHasNone()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
 
         MonthlyBudgetSheetDto sheet = await service.GetSheetAsync(UserId, 2026, 10);
@@ -49,7 +41,7 @@ public class MonthlyBudgetSheetCalculationTests
     [Fact]
     public async Task GetSheet_ComputesActualAsSumOfTransactions()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -107,7 +99,7 @@ public class MonthlyBudgetSheetCalculationTests
     [Fact]
     public async Task GetSheet_CalculatesTotalsAndDiffRulesCorrectly()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -197,7 +189,7 @@ public class MonthlyBudgetSheetCalculationTests
     [Fact]
     public async Task ActualOverride_ReplacesTransactionSum_AndCanBeReverted()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -237,7 +229,7 @@ public class MonthlyBudgetSheetCalculationTests
     [Fact]
     public async Task ActualOverride_ZeroOverride_SetsActualToZeroUnlikeNoOverride()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -269,7 +261,7 @@ public class MonthlyBudgetSheetCalculationTests
     [Fact]
     public async Task ArchivedCategory_AppearsInMonthsWithData_AndIsHiddenFromEmptyMonths()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -298,7 +290,7 @@ public class MonthlyBudgetSheetCalculationTests
     [Fact]
     public async Task ArchivedCategory_AppearsWhenItHasTransactionsOnly_EvenWithoutPlanned()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -331,7 +323,7 @@ public class MonthlyBudgetSheetCalculationTests
     [Fact]
     public async Task UserIsolation_OtherUsersDataDoesNotAffectSheet()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
         await service.EnsureDefaultCategoriesAsync(OtherUserId);
@@ -363,7 +355,7 @@ public class MonthlyBudgetSheetCalculationTests
     [Fact]
     public async Task SetPlanned_And_SetActualOverride_WithOtherUserCategory_IsRejectedAsNotFound()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
         await service.EnsureDefaultCategoriesAsync(OtherUserId);
@@ -381,7 +373,7 @@ public class MonthlyBudgetSheetCalculationTests
     [Fact]
     public async Task SetPlanned_OnArchivedCategory_RejectsInFreshMonth_AllowsInHistoricalMonthWithData()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -424,7 +416,7 @@ public class MonthlyBudgetSheetCalculationTests
     [Fact]
     public async Task Updates_SetUpdatedAt_OnLinesAndPreference()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 

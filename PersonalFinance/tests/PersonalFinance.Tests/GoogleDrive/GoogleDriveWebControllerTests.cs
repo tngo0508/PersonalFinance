@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PersonalFinance.ApiService.Features.GoogleDrive;
 using PersonalFinance.Shared.Contracts;
 using PersonalFinance.Shared.DTOs.GoogleDrive;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Tests.TestSupport;
 using PersonalFinance.Web.Controllers;
 using PersonalFinance.Web.Models.GoogleDrive;

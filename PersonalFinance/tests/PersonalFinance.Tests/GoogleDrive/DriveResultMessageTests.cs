@@ -12,7 +12,7 @@ using PersonalFinance.Data;
 using PersonalFinance.Shared.Constants;
 using PersonalFinance.Shared.Contracts;
 using PersonalFinance.Shared.DTOs.GoogleDrive;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Tests.TestSupport;
 using PersonalFinance.Web.Infrastructure;
 using PersonalFinance.Web.Models.GoogleDrive;

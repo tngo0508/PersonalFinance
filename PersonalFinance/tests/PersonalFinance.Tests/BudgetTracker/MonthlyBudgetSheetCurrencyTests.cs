@@ -21,7 +21,7 @@ public class MonthlyBudgetSheetCurrencyTests
     [Fact]
     public async Task Sheet_InUsd_ConvertsAVndTransactionAtItsDay_AndKeepsItsOriginal()
     {
-        await using AppDbContext db = CreateContext(Rate(new DateOnly(2026, 10, 1), 25_000m), Rate(new DateOnly(2026, 10, 15), 25_800m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(new DateOnly(2026, 10, 1), 25_000m), Rate(new DateOnly(2026, 10, 15), 25_800m));
         MonthlyBudgetService service = Service(db);
         int food = await FoodAsync(db, service);
         await service.CreateTransactionAsync(UserId, new SaveTransactionRequest
@@ -55,7 +55,7 @@ public class MonthlyBudgetSheetCurrencyTests
     [Fact]
     public async Task Sheet_InUsd_ConvertsAVndPlannedLine_AtTheMonthsFirstDay_AndKeepsItsOriginal()
     {
-        await using AppDbContext db = CreateContext(Rate(new DateOnly(2026, 10, 1), 25_000m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(new DateOnly(2026, 10, 1), 25_000m));
         MonthlyBudgetService service = Service(db);
         int food = await FoodAsync(db, service);
         await service.SetPlannedAsync(UserId, 2026, 10, food, new SetPlannedRequest { Amount = 2_500_000m, CurrencyCode = "VND" });
@@ -70,7 +70,7 @@ public class MonthlyBudgetSheetCurrencyTests
     [Fact]
     public async Task Sheet_WithNoRate_KeepsTheStoredAmounts_AndSaysConversionIsUnavailable()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         MonthlyBudgetService service = Service(db);
         int food = await FoodAsync(db, service);
         await service.CreateTransactionAsync(UserId, new SaveTransactionRequest
@@ -91,7 +91,7 @@ public class MonthlyBudgetSheetCurrencyTests
     [Fact]
     public async Task Sheet_ReportingInVnd_ConvertsUsdLines_AndRoundsTotalsToWholeDong()
     {
-        await using AppDbContext db = CreateContext(Rate(new DateOnly(2026, 10, 1), 25_800m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(new DateOnly(2026, 10, 1), 25_800m));
         db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = "en", ReportingCurrency = "VND" });
         await db.SaveChangesAsync();
         MonthlyBudgetService service = Service(db);
@@ -117,17 +117,6 @@ public class MonthlyBudgetSheetCurrencyTests
     {
         await service.EnsureDefaultCategoriesAsync(UserId);
         return (await db.BudgetCategories.FirstAsync(c => c.UserId == UserId && c.Name == "Food")).Id;
-    }
-
-    private static AppDbContext CreateContext(params ExchangeRate[] rates)
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"SheetCurrency_{Guid.NewGuid():N}")
-            .Options;
-        var db = new AppDbContext(options);
-        db.ExchangeRates.AddRange(rates);
-        db.SaveChanges();
-        return db;
     }
 
     private static ExchangeRate Rate(DateOnly date, decimal rate) => new()

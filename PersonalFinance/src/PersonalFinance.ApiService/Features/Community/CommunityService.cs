@@ -975,19 +975,25 @@ internal sealed class CommunityService : ICommunityService
             return [];
         }
 
+        // Step 1: three small reads, each keyed by Challenge id.
+        // zones: the time zone the viewer joined each Challenge in (no entry = not a member).
         List<int> ids = challenges.Select(c => c.Id).ToList();
         Dictionary<int, string> zones = await _dbContext.CommunityChallengeMembers.AsNoTracking()
             .Where(m => m.UserId == userId && ids.Contains(m.ChallengeId))
             .ToDictionaryAsync(m => m.ChallengeId, m => m.TimeZoneId, cancellationToken);
-        ILookup<int, DateOnly> own = (await _dbContext.CommunityCheckIns.AsNoTracking()
+        // ownCheckIns: the periods the viewer checked in for, per Challenge.
+        ILookup<int, DateOnly> ownCheckIns = (await _dbContext.CommunityCheckIns.AsNoTracking()
                 .Where(c => c.UserId == userId && ids.Contains(c.ChallengeId))
                 .Select(c => new { c.ChallengeId, c.PeriodStart })
                 .ToListAsync(cancellationToken))
             .ToLookup(c => c.ChallengeId, c => c.PeriodStart);
 
+        // members: how many Accounts joined each Challenge.
         Dictionary<int, int> members = await MemberCountsQuery(ids)
             .ToDictionaryAsync(r => r.ChallengeId, r => r.Count, cancellationToken);
 
+        // Step 2: work out "today" for the viewer in each Challenge, drop the Challenges that have ended, and note
+        // the period that is current (null when the Challenge has not started yet).
         DateTimeOffset utcNow = _timeProvider.GetUtcNow();
         var shown = challenges
             .Select(challenge =>
@@ -1006,6 +1012,8 @@ internal sealed class CommunityService : ICommunityService
             .Where(c => !c.Ended)
             .ToList();
 
+        // Step 3: count everyone's Check-ins for the current period, in one query for all Challenges. The query needs
+        // one "from" date, so it takes the earliest period start any member could currently be in (froms.Min()).
         // Each member kept it "today" when it checked in for the current period in its own time zone, which can be a
         // day behind the viewer's: no zone is more than a day behind the UTC date.
         DateOnly earliestToday = DateOnly.FromDateTime(utcNow.UtcDateTime).AddDays(-1);
@@ -1017,13 +1025,14 @@ internal sealed class CommunityService : ICommunityService
             ? Enumerable.Empty<CheckInCountRow>().ToLookup(r => r.ChallengeId)
             : (await CheckInCountsQuery(ids, froms.Min()).ToListAsync(cancellationToken)).ToLookup(r => r.ChallengeId);
 
+        // Step 4: running Challenges first (false sorts before true), then by start date, and build each DTO.
         return shown
             .OrderBy(c => c.Current is null)
             .ThenBy(c => c.Challenge.StartDate)
             .ThenBy(c => c.Challenge.Id)
             .Select(c =>
             {
-                var kept = new HashSet<DateOnly>(own[c.Challenge.Id]);
+                var keptPeriods = new HashSet<DateOnly>(ownCheckIns[c.Challenge.Id]);
                 return new CommunityChallengeDto
                 {
                     Id = c.Challenge.Id,
@@ -1034,9 +1043,10 @@ internal sealed class CommunityService : ICommunityService
                     EndDate = c.Challenge.EndDate,
                     CurrentPeriodStart = c.Current,
                     IsMember = c.IsMember,
-                    CheckedInThisPeriod = c.Current.HasValue && kept.Contains(c.Current.Value),
+                    CheckedInThisPeriod = c.Current.HasValue && keptPeriods.Contains(c.Current.Value),
                     Streak = c.Current.HasValue
-                        ? ChallengeCalendar.Streak(c.Challenge.Period, c.Challenge.StartDate, c.Current.Value, kept)
+                        ? ChallengeCalendar.Streak(c.Challenge.Period, c.Challenge.StartDate, c.Current.Value,
+                            keptPeriods)
                         : 0,
                     CheckedInCount = c.Current.HasValue ? KeptToday(c.Challenge, counts[c.Challenge.Id], utcNow) : 0,
                     MemberCount = members.GetValueOrDefault(c.Challenge.Id),

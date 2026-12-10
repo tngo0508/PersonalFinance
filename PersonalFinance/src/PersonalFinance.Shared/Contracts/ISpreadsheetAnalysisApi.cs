@@ -1,5 +1,5 @@
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.DTOs.BudgetTracker;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
 using Refit;
 
 namespace PersonalFinance.Shared.Contracts;

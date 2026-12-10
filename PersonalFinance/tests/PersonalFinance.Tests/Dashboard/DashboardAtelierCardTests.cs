@@ -27,7 +27,7 @@ public class DashboardAtelierCardTests
     [Fact]
     public async Task LessonTwoOpen_ShowsTheCard_WithLessonOnesKeepsake()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         Finish(db, "build-a-cushion", Now.AddDays(-2));
         await db.SaveChangesAsync();
 
@@ -42,7 +42,7 @@ public class DashboardAtelierCardTests
     [Fact]
     public async Task NotStarted_ShowsNoCard_ThoughLessonOneIsOpen()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         Assert.Null((await GetSummaryAsync(db)).Atelier);
     }
@@ -50,7 +50,7 @@ public class DashboardAtelierCardTests
     [Fact]
     public async Task NextLessonLocked_ShowsNoCard()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         Finish(db, "build-a-cushion", Now.AddHours(-1));
         await db.SaveChangesAsync();
 
@@ -60,7 +60,7 @@ public class DashboardAtelierCardTests
     [Fact]
     public async Task JourneyFinished_ShowsNoCard()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         Finish(db, "build-a-cushion", Now.AddDays(-3));
         Finish(db, "borrow-wisely", Now.AddDays(-2));
         await db.SaveChangesAsync();
@@ -71,7 +71,7 @@ public class DashboardAtelierCardTests
     [Fact]
     public async Task Hidden_ShowsNoCard_UntilShownAgain()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         Finish(db, "build-a-cushion", Now.AddDays(-2));
         await db.SaveChangesAsync();
         var journey = new JourneyService(db, _content, _clock);
@@ -86,7 +86,7 @@ public class DashboardAtelierCardTests
     [Fact]
     public async Task WithoutTheJourney_ShowsNoCard()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         Finish(db, "build-a-cushion", Now.AddDays(-2));
         await db.SaveChangesAsync();
 
@@ -109,9 +109,4 @@ public class DashboardAtelierCardTests
             TimeZoneId = "UTC",
             CreatedAt = at.UtcDateTime,
         });
-
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"DashboardAtelier_{Guid.NewGuid():N}")
-            .Options);
 }

@@ -26,82 +26,77 @@ public class BudgetViewModel
     public decimal MonthlyIncome { get; set; }
 
     /// <summary>
-    /// Dollar amount allocated to Housing (rent, mortgage, property tax).
+    /// Amount allocated to Housing (rent, mortgage, property tax).
     /// </summary>
     [Display(Name = "BudgetPlanner.Category.Housing")]
     [MoneyRange(BudgetPlannerLimits.MaxAmount, ErrorMessage = "BudgetPlanner.Validation.AmountRange")]
     public decimal Housing { get; set; }
 
     /// <summary>
-    /// Dollar amount allocated to Food (groceries and dining).
+    /// Amount allocated to Food (groceries and dining).
     /// </summary>
     [Display(Name = "BudgetPlanner.Category.Food")]
     [MoneyRange(BudgetPlannerLimits.MaxAmount, ErrorMessage = "BudgetPlanner.Validation.AmountRange")]
     public decimal Food { get; set; }
 
     /// <summary>
-    /// Dollar amount allocated to Transportation (fuel, transit, vehicle costs).
+    /// Amount allocated to Transportation (fuel, transit, vehicle costs).
     /// </summary>
     [Display(Name = "BudgetPlanner.Category.Transportation")]
     [MoneyRange(BudgetPlannerLimits.MaxAmount, ErrorMessage = "BudgetPlanner.Validation.AmountRange")]
     public decimal Transportation { get; set; }
 
     /// <summary>
-    /// Dollar amount allocated to Utilities (electricity, water, internet, phone).
+    /// Amount allocated to Utilities (electricity, water, internet, phone).
     /// </summary>
     [Display(Name = "BudgetPlanner.Category.Utilities")]
     [MoneyRange(BudgetPlannerLimits.MaxAmount, ErrorMessage = "BudgetPlanner.Validation.AmountRange")]
     public decimal Utilities { get; set; }
 
     /// <summary>
-    /// Dollar amount allocated to Insurance (health, life, property, auto).
+    /// Amount allocated to Insurance (health, life, property, auto).
     /// </summary>
     [Display(Name = "BudgetPlanner.Category.Insurance")]
     [MoneyRange(BudgetPlannerLimits.MaxAmount, ErrorMessage = "BudgetPlanner.Validation.AmountRange")]
     public decimal Insurance { get; set; }
 
     /// <summary>
-    /// Dollar amount allocated to Healthcare (medical expenses, prescriptions).
+    /// Amount allocated to Healthcare (medical expenses, prescriptions).
     /// </summary>
     [Display(Name = "BudgetPlanner.Category.Healthcare")]
     [MoneyRange(BudgetPlannerLimits.MaxAmount, ErrorMessage = "BudgetPlanner.Validation.AmountRange")]
     public decimal Healthcare { get; set; }
 
     /// <summary>
-    /// Dollar amount allocated to Savings (emergency fund, investments).
+    /// Amount allocated to Savings (emergency fund, investments).
     /// </summary>
     [Display(Name = "BudgetPlanner.Category.Savings")]
     [MoneyRange(BudgetPlannerLimits.MaxAmount, ErrorMessage = "BudgetPlanner.Validation.AmountRange")]
     public decimal Savings { get; set; }
 
     /// <summary>
-    /// Dollar amount allocated to Debt Repayment (loans, credit cards).
+    /// Amount allocated to Debt Repayment (loans, credit cards).
     /// </summary>
     [Display(Name = "BudgetPlanner.Category.DebtRepayment")]
     [MoneyRange(BudgetPlannerLimits.MaxAmount, ErrorMessage = "BudgetPlanner.Validation.AmountRange")]
     public decimal DebtRepayment { get; set; }
 
     /// <summary>
-    /// Dollar amount allocated to Entertainment (hobbies, subscriptions, leisure).
+    /// Amount allocated to Entertainment (hobbies, subscriptions, leisure).
     /// </summary>
     [Display(Name = "BudgetPlanner.Category.Entertainment")]
     [MoneyRange(BudgetPlannerLimits.MaxAmount, ErrorMessage = "BudgetPlanner.Validation.AmountRange")]
     public decimal Entertainment { get; set; }
 
     /// <summary>
-    /// Dollar amount allocated to Miscellaneous (other expenses).
+    /// Amount allocated to Miscellaneous (other expenses).
     /// </summary>
     [Display(Name = "BudgetPlanner.Category.Miscellaneous")]
     [MoneyRange(BudgetPlannerLimits.MaxAmount, ErrorMessage = "BudgetPlanner.Validation.AmountRange")]
     public decimal Miscellaneous { get; set; }
 
     /// <summary>
-    /// The budget period label (e.g., "current", "2025-06").
-    /// </summary>
-    public string? Period { get; set; }
-
-    /// <summary>
-    /// Total of all category dollar amounts.
+    /// Total of all category amounts.
     /// </summary>
     public decimal TotalAllocated
     {
@@ -113,31 +108,16 @@ public class BudgetViewModel
     }
 
     /// <summary>
-    /// Remaining dollar amount that has not been allocated.
+    /// Remaining amount that has not been allocated.
     /// </summary>
     public decimal RemainingAmount => MonthlyIncome - TotalAllocated;
 
     /// <summary>
-    /// Percentage of monthly income represented by a dollar amount; 0 when income is 0.
+    /// Percentage of monthly income represented by an amount; 0 when income is 0.
     /// </summary>
     public decimal PercentFor(decimal amount)
     {
         if (MonthlyIncome <= 0) return 0m;
         return amount * 100m / MonthlyIncome;
     }
-
-    /// <summary>
-    /// Remaining percentage that has not been allocated.
-    /// </summary>
-    public decimal RemainingPercent => PercentFor(RemainingAmount);
-
-    /// <summary>
-    /// User-facing success message after saving.
-    /// </summary>
-    public string? StatusMessage { get; set; }
-
-    /// <summary>
-    /// User-facing error message.
-    /// </summary>
-    public string? ErrorMessage { get; set; }
 }

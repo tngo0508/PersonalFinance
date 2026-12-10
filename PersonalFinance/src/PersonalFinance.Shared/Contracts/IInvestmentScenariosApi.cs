@@ -12,10 +12,6 @@ public interface IInvestmentScenariosApi
     [Get("/api/InvestmentScenarios")]
     Task<List<InvestmentScenarioDto>> GetScenariosAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>One scenario.</summary>
-    [Get("/api/InvestmentScenarios/{id}")]
-    Task<InvestmentScenarioDto> GetScenarioAsync(int id, CancellationToken cancellationToken = default);
-
     /// <summary>Saves a new scenario; a 409 when the Account already keeps the most allowed.</summary>
     [Post("/api/InvestmentScenarios")]
     Task<InvestmentScenarioDto> CreateScenarioAsync([Body] SaveInvestmentScenarioRequestDto request,

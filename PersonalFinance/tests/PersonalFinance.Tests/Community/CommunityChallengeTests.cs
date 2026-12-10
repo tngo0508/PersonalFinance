@@ -27,14 +27,6 @@ public class CommunityChallengeTests
     /// <summary>20:00 UTC on 29 October: already 30 October in Ho Chi Minh City (UTC+7).</summary>
     private readonly FixedTimeProvider _clock = new(new DateTimeOffset(2026, 10, 29, 20, 0, 0, TimeSpan.Zero));
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"CommunityChallenge_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private CommunityService CreateService(AppDbContext db) =>
         new(db, _clock, NullLogger<CommunityService>.Instance);
 
@@ -84,7 +76,7 @@ public class CommunityChallengeTests
     [Fact]
     public async Task Join_UsesTheBrowsersLocalDay_WhileAnAccountThatHasNotJoinedSeesIt_InUtc()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityChallengeAdminItemDto created = await service.CreateChallengeAsync(Challenge(Day(10, 30), Day(11, 5)));
 
@@ -105,7 +97,7 @@ public class CommunityChallengeTests
     [Fact]
     public async Task Join_Twice_KeepsOneMembership_AndAnUnknownZoneIsStoredAsUtc()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityChallengeAdminItemDto created = await service.CreateChallengeAsync(Challenge(Day(10, 1), Day(10, 31)));
 
@@ -119,7 +111,7 @@ public class CommunityChallengeTests
     [Fact]
     public async Task CheckIn_OncePerPeriod_CountsEveryone_ButShowsEachAccountOnlyItsOwn()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityChallengeAdminItemDto created = await service.CreateChallengeAsync(Challenge(Day(10, 20), Day(11, 20)));
         foreach (string account in new[] { Member, Other, Reader })
@@ -146,7 +138,7 @@ public class CommunityChallengeTests
     [Fact]
     public async Task CheckedInCount_CountsEachMemberForItsOwnLocalDay_AcrossTheUtcDayBoundary()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityChallengeAdminItemDto created = await service.CreateChallengeAsync(Challenge(Day(10, 1), Day(10, 31)));
         await service.JoinChallengeAsync(Other, created.Id, null);
@@ -169,7 +161,7 @@ public class CommunityChallengeTests
     [Fact]
     public async Task Streak_GrowsDayByDay_AndRestartsAfterAMissedDay()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityChallengeAdminItemDto created = await service.CreateChallengeAsync(Challenge(Day(10, 20), Day(11, 20)));
         await service.JoinChallengeAsync(Member, created.Id, null);
@@ -187,7 +179,7 @@ public class CommunityChallengeTests
     [Fact]
     public async Task WeeklyCheckIns_CountOncePerWeek_FromTheStartDate()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityChallengeAdminItemDto created = await service.CreateChallengeAsync(
             Challenge(Day(10, 22), Day(11, 30), CommunityChallengePeriod.Weekly));
@@ -205,7 +197,7 @@ public class CommunityChallengeTests
     [Fact]
     public async Task CheckIn_IsRefused_BeforeJoining_BeforeTheStart_AndOnAnUnknownOrEndedChallenge()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityChallengeAdminItemDto running = await service.CreateChallengeAsync(Challenge(Day(10, 1), Day(10, 31)));
         CommunityChallengeAdminItemDto upcoming = await service.CreateChallengeAsync(Challenge(Day(11, 1), Day(11, 30)));
@@ -228,7 +220,7 @@ public class CommunityChallengeTests
     [Fact]
     public async Task ListChallenges_IsNewestStartFirst_WithMemberCounts()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityChallengeAdminItemDto older = await service.CreateChallengeAsync(Challenge(Day(9, 1), Day(9, 30)));
         CommunityChallengeAdminItemDto newer = await service.CreateChallengeAsync(Challenge(Day(10, 1), Day(10, 31)));

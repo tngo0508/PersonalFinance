@@ -5,6 +5,7 @@ using PersonalFinance.ApiService.Infrastructure;
 using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.DTOs.BudgetPlanner;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.BudgetPlanner;
 
@@ -15,14 +16,6 @@ public class BudgetServiceTests
 {
     private const string UserId = "budget-user";
     private const string Period = "2026-10";
-
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"Budget_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
 
     private static BudgetService CreateService(AppDbContext db)
     {
@@ -42,7 +35,7 @@ public class BudgetServiceTests
     [Fact]
     public async Task Save_WhenHousingAmountIs700_StoresExactly700Amount()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         BudgetService service = CreateService(db);
 
         await service.SaveBudgetAsync(UserId, CreateRequest(3_700m,
@@ -55,7 +48,7 @@ public class BudgetServiceTests
     [Fact]
     public async Task Save_StoresExactAmountForEveryCategory()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         BudgetService service = CreateService(db);
         var allocations = new BudgetAllocationsDto
         {
@@ -89,7 +82,7 @@ public class BudgetServiceTests
     [Fact]
     public async Task Save_StoresSmallCentAmountsExactly()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         BudgetService service = CreateService(db);
 
         await service.SaveBudgetAsync(UserId, CreateRequest(1_000m, new BudgetAllocationsDto { Housing = 0.01m }));
@@ -101,7 +94,7 @@ public class BudgetServiceTests
     [Fact]
     public async Task Save_WhenIncomeIsZero_StoresZeroAmounts()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         BudgetService service = CreateService(db);
 
         await service.SaveBudgetAsync(UserId, CreateRequest(0m,
@@ -116,7 +109,7 @@ public class BudgetServiceTests
     [Fact]
     public async Task Get_AfterSave_ReturnsTheSameAmountsAndIncomeAsSaved()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         BudgetService service = CreateService(db);
         var allocations = new BudgetAllocationsDto
         {
@@ -153,7 +146,7 @@ public class BudgetServiceTests
     [Fact]
     public async Task Save_WhenPeriodAlreadySaved_UpdatesTheAmountsInsteadOfAddingARow()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         BudgetService service = CreateService(db);
         await service.SaveBudgetAsync(UserId, CreateRequest(3_700m, new BudgetAllocationsDto { Housing = 740m }));
 

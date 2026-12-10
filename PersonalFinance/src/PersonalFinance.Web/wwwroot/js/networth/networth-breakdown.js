@@ -1,4 +1,8 @@
 /* global PFI18n */
+/**
+ * Net Worth FI Breakdown: redraws the breakdown cards in #nwBreakdownGrid each time a recalculated projection
+ * arrives. Adds NW.updateBreakdown to the shared window.NW object (see the module list in networth.js).
+ */
 (function () {
     'use strict';
 

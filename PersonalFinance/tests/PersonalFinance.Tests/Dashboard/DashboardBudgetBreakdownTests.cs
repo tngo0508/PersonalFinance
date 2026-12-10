@@ -4,6 +4,7 @@ using PersonalFinance.ApiService.Features.Dashboard;
 using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.DTOs.Dashboard;
+using PersonalFinance.Tests.TestSupport;
 using PersonalFinance.Web.Infrastructure.Localization;
 using PersonalFinance.Web.Models.Dashboard;
 
@@ -23,14 +24,6 @@ public class DashboardBudgetBreakdownTests
         "Housing", "Food", "Transportation", "Utilities", "Insurance", "Healthcare", "Savings",
         "Debt Repayment", "Entertainment", "Miscellaneous"
     ];
-
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"DashboardBudget_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
 
     private static async Task<BudgetSummaryDto?> GetBudgetAsync(AppDbContext db, string userId = UserId)
     {
@@ -60,7 +53,7 @@ public class DashboardBudgetBreakdownTests
     [Fact]
     public async Task Allocations_ConvertEachPercentToDollarsOfMonthlyIncome()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetAllocations.Add(FullyAllocatedBudget());
         await db.SaveChangesAsync();
 
@@ -76,7 +69,7 @@ public class DashboardBudgetBreakdownTests
     [Fact]
     public async Task Percent_IsDerivedFromTheStoredAmount_ForAnExactAmountThatIsNotAWholePercent()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserBudgetAllocation allocation = FullyAllocatedBudget();
         allocation.MonthlyIncome = 3_700m;
         allocation.HousingAmount = 700m;
@@ -94,7 +87,7 @@ public class DashboardBudgetBreakdownTests
     [Fact]
     public async Task Percent_IsZeroForEveryCategory_WhenMonthlyIncomeIsZero()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserBudgetAllocation allocation = FullyAllocatedBudget();
         allocation.MonthlyIncome = 0m;
         db.UserBudgetAllocations.Add(allocation);
@@ -110,7 +103,7 @@ public class DashboardBudgetBreakdownTests
     [Fact]
     public async Task Allocations_ListAllTenCategoriesInBudgetPageOrder_IncludingZeroOnes()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserBudgetAllocation allocation = FullyAllocatedBudget();
         allocation.EntertainmentAmount = 0m;
         db.UserBudgetAllocations.Add(allocation);
@@ -127,7 +120,7 @@ public class DashboardBudgetBreakdownTests
     [Fact]
     public async Task Unallocated_WhenAllocationsTotalUnder100Percent_IsTheRemainderInPercentAndDollars()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserBudgetAllocation allocation = FullyAllocatedBudget();
         allocation.HousingAmount = 1_000m; // 20% of 5,000, so total is now 90%
         db.UserBudgetAllocations.Add(allocation);
@@ -145,7 +138,7 @@ public class DashboardBudgetBreakdownTests
     [InlineData(45, 115)]
     public async Task Unallocated_WhenAllocationsTotal100PercentOrMore_IsAbsent(int housingPercent, int expectedTotal)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserBudgetAllocation allocation = FullyAllocatedBudget();
         allocation.HousingAmount = housingPercent * 50m; // 1% of $5,000 income is $50
         db.UserBudgetAllocations.Add(allocation);
@@ -161,7 +154,7 @@ public class DashboardBudgetBreakdownTests
     [Fact]
     public async Task Budget_UsesTheMostRecentPeriod_RegardlessOfInsertionOrder()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserBudgetAllocation october = FullyAllocatedBudget(period: "2026-10");
         october.MonthlyIncome = 6_000m;
         october.HousingAmount = 1_800m; // amounts stay fixed when income changes
@@ -181,7 +174,7 @@ public class DashboardBudgetBreakdownTests
     [Fact]
     public async Task Budget_IgnoresOtherUsersAndSoftDeletedAllocations()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         UserBudgetAllocation mine = FullyAllocatedBudget(period: "2026-08");
         UserBudgetAllocation otherUsers = FullyAllocatedBudget(OtherUserId, "2026-12");
         UserBudgetAllocation deleted = FullyAllocatedBudget(period: "2026-11");
@@ -227,7 +220,7 @@ public class DashboardBudgetBreakdownTests
     [Fact]
     public async Task Allocations_CarryAKeyMatchingTheCssColourTokenNames()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserBudgetAllocations.Add(FullyAllocatedBudget());
         await db.SaveChangesAsync();
 

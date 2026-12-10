@@ -21,6 +21,11 @@ internal sealed class AccountDeletionService : IAccountDeletionService
 
     private const int CancelTokenBytes = 32;
 
+    // Why reflection: a Deletion Request hides (and a cancellation restores) the Account's rows in every
+    // AuditableEntity table. The list of those entity types is read from the EF model at run time, so a new entity
+    // is covered without touching this class. But _db.Set<TEntity>() needs the type at compile time, so the generic
+    // methods HideRowsAsync<TEntity> and RestoreRowsAsync<TEntity> are looked up once here and called through
+    // InvokeAsync, once per entity type. "Find usages" on those two methods therefore shows no direct caller.
     private static readonly MethodInfo HideRowsMethod =
         typeof(AccountDeletionService).GetMethod(nameof(HideRowsAsync),
             BindingFlags.NonPublic | BindingFlags.Instance)!;
@@ -175,6 +180,10 @@ internal sealed class AccountDeletionService : IAccountDeletionService
         where role.Name == AppRoles.Admin
         select userRole.UserId;
 
+    /// <summary>
+    /// Soft-deletes the Account's live rows of one entity type, all with the same <paramref name="stamp"/>, so a
+    /// cancellation can find exactly these rows again. Called by reflection: see <see cref="HideRowsMethod"/>.
+    /// </summary>
     private async Task HideRowsAsync<TEntity>(string userId, DateTime stamp, CancellationToken cancellationToken)
         where TEntity : AuditableEntity
     {
@@ -188,6 +197,10 @@ internal sealed class AccountDeletionService : IAccountDeletionService
         }
     }
 
+    /// <summary>
+    /// Brings back the rows <see cref="HideRowsAsync{TEntity}"/> hid with this <paramref name="stamp"/>. Rows the
+    /// user deleted earlier carry a different <c>DeletedAt</c> and stay deleted. Called by reflection.
+    /// </summary>
     private async Task RestoreRowsAsync<TEntity>(string userId, DateTime stamp, CancellationToken cancellationToken)
         where TEntity : AuditableEntity
     {
@@ -201,6 +214,11 @@ internal sealed class AccountDeletionService : IAccountDeletionService
         }
     }
 
+    /// <summary>
+    /// Calls <paramref name="method"/> (<see cref="HideRowsMethod"/> or <see cref="RestoreRowsMethod"/>) for one
+    /// entity type. <c>MakeGenericMethod</c> fills in <c>TEntity</c>, <c>Invoke</c> runs it on this instance, and
+    /// the result is the <see cref="Task"/> the generic method returned.
+    /// </summary>
     private Task InvokeAsync(MethodInfo method, Type entityType, string userId, DateTime stamp,
         CancellationToken cancellationToken) =>
         (Task)method.MakeGenericMethod(entityType).Invoke(this, [userId, stamp, cancellationToken])!;

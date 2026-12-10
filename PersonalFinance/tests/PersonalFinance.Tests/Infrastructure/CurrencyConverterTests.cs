@@ -22,7 +22,7 @@ public class CurrencyConverterTests
     [Fact]
     public async Task DatedAmount_UsesItsOwnDaysRate_AndAnUndatedOne_TheLatest()
     {
-        await using AppDbContext db = CreateContext(Rate(23, 25_500m), Rate(26, 25_800m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(23, 25_500m), Rate(26, 25_800m));
         var day = new DateOnly(2026, 10, 23);
         ReportingConversion conversion = await Converter(db)
             .PrepareAsync("USD", [new MoneyAt("VND", day), new MoneyAt("VND", null)]);
@@ -40,7 +40,7 @@ public class CurrencyConverterTests
     [Fact]
     public async Task DayWithoutARate_UsesTheNearestPriorOne_NotFlaggedWithinThreeDays()
     {
-        await using AppDbContext db = CreateContext(Rate(20, 25_000m), Rate(23, 25_500m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(20, 25_000m), Rate(23, 25_500m));
         var day = new DateOnly(2026, 10, 25);
         ReportingConversion conversion = await Converter(db).PrepareAsync("USD", [new MoneyAt("VND", day)]);
 
@@ -53,7 +53,7 @@ public class CurrencyConverterTests
     [Fact]
     public async Task RateMoreThanThreeDaysOlderThanItsDay_IsFlaggedStale()
     {
-        await using AppDbContext db = CreateContext(Rate(20, 25_000m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(20, 25_000m));
         var day = new DateOnly(2026, 10, 24);
         ReportingConversion conversion = await Converter(db)
             .PrepareAsync("USD", [new MoneyAt("VND", day), new MoneyAt("VND", null)]);
@@ -68,7 +68,7 @@ public class CurrencyConverterTests
     [Fact]
     public async Task NoRateAtAll_ConvertsToNull_KeepsTheOriginal_AndSaysUnavailable()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         ReportingConversion conversion = await Converter(db).PrepareAsync("USD", [new MoneyAt("VND", null)]);
 
         Assert.Null(conversion.Convert(25_000m, "VND", null));
@@ -82,7 +82,7 @@ public class CurrencyConverterTests
     [Fact]
     public async Task AnAmountInTheReportingCurrency_NeedsNoRate_AndNoCaption()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         ReportingConversion conversion = await Converter(db)
             .PrepareAsync("USD", [new MoneyAt("USD", null), new MoneyAt("USD", new DateOnly(2026, 10, 1))]);
 
@@ -97,7 +97,7 @@ public class CurrencyConverterTests
     [Fact]
     public async Task ReportingInVnd_MultipliesAUsdAmountByTheRate_AndRoundsToWholeDong()
     {
-        await using AppDbContext db = CreateContext(Rate(26, 25_800m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(26, 25_800m));
         ReportingConversion conversion = await Converter(db).PrepareAsync("VND", [new MoneyAt("USD", null)]);
 
         Assert.Equal(258_000m, conversion.Convert(10m, "USD", null));
@@ -108,7 +108,7 @@ public class CurrencyConverterTests
     [Fact]
     public async Task Total_RoundsOnce_NotPerLine()
     {
-        await using AppDbContext db = CreateContext(Rate(26, 25_800m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(26, 25_800m));
         ReportingConversion conversion = await Converter(db).PrepareAsync("USD", [new MoneyAt("VND", null)]);
         decimal[] lines = [10_000m, 10_000m, 10_000m];
 
@@ -121,7 +121,7 @@ public class CurrencyConverterTests
     [Fact]
     public async Task AnAmountNotPrepared_Throws_RatherThanConvertingSilently()
     {
-        await using AppDbContext db = CreateContext(Rate(26, 25_800m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(26, 25_800m));
         ReportingConversion conversion = await Converter(db).PrepareAsync("USD", [new MoneyAt("VND", null)]);
 
         Assert.Throws<InvalidOperationException>(() => conversion.Convert(1m, "VND", new DateOnly(2026, 10, 1)));
@@ -130,7 +130,7 @@ public class CurrencyConverterTests
     [Fact]
     public async Task ReportingCurrency_IsTheStoredPreference_OrUsd()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = "vi", ReportingCurrency = "VND" });
         await db.SaveChangesAsync();
         ICurrencyConverter converter = Converter(db);
@@ -142,7 +142,7 @@ public class CurrencyConverterTests
     [Fact]
     public async Task CachedRates_AreReusedUntilTheRefreshEvictsThem()
     {
-        await using AppDbContext db = CreateContext(Rate(23, 25_500m));
+        await using AppDbContext db = TestDb.CreateContext(Rate(23, 25_500m));
         ExchangeRateCache cache = TestCurrencyConverter.NewCache();
         ICurrencyConverter converter = TestCurrencyConverter.Create(db, cache, new FixedTimeProvider(Now));
         Assert.Equal(25_500m, await LatestUsdInVndAsync(converter));
@@ -160,17 +160,6 @@ public class CurrencyConverterTests
 
     private static ICurrencyConverter Converter(AppDbContext db) =>
         TestCurrencyConverter.Create(db, new FixedTimeProvider(Now));
-
-    private static AppDbContext CreateContext(params ExchangeRate[] rates)
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"CurrencyConverter_{Guid.NewGuid():N}")
-            .Options;
-        var db = new AppDbContext(options);
-        db.ExchangeRates.AddRange(rates);
-        db.SaveChanges();
-        return db;
-    }
 
     private static ExchangeRate Rate(int octoberDay, decimal rate) => new()
     {

@@ -34,7 +34,7 @@ public class LanguagePreferenceTests
     [Fact]
     public async Task Preference_NeverChosen_ReadsAsNull()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         Assert.Null(await new UserPreferenceService(db, new FixedTimeProvider(Now)).GetLanguageAsync(UserId));
     }
@@ -42,7 +42,7 @@ public class LanguagePreferenceTests
     [Fact]
     public async Task Preference_SetTwice_KeepsOneRowWithTheLatestLanguage()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new UserPreferenceService(db, new FixedTimeProvider(Now));
 
         await service.SetLanguageAsync(UserId, "vi");
@@ -57,7 +57,7 @@ public class LanguagePreferenceTests
     [Fact]
     public async Task Preference_IsReadForTheAskedAccountOnly_AndIgnoresSoftDeletedRows()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserPreferences.Add(new UserPreference { UserId = "someone-else", Language = "vi" });
         var deleted = new UserPreference { UserId = UserId, Language = "vi" };
         deleted.SoftDelete();
@@ -70,7 +70,7 @@ public class LanguagePreferenceTests
     [Fact]
     public async Task Preference_UnsupportedLanguage_IsRejected_AndStoresNothing()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new UserPreferenceService(db, new FixedTimeProvider(Now));
 
         await Assert.ThrowsAsync<ArgumentException>(() => service.SetLanguageAsync(UserId, "fr"));
@@ -263,11 +263,6 @@ public class LanguagePreferenceTests
             ["target"] = "$1,000.00"
         }
     };
-
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"LanguagePreference_{Guid.NewGuid():N}")
-            .Options);
 
     private static ClaimsPrincipal SignedIn(string userId) =>
         new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId)], IdentityConstants.ApplicationScheme));

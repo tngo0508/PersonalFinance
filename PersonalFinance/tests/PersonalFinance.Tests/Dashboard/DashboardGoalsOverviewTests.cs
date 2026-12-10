@@ -3,6 +3,7 @@ using PersonalFinance.ApiService.Features.Dashboard;
 using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.DTOs.Dashboard;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.Dashboard;
 
@@ -19,14 +20,6 @@ public class DashboardGoalsOverviewTests
     private static readonly string[] ExpectedMixedActivityTypes = ["Income", "SavingsGoal", "Expense"];
     private static readonly string[] ExpectedCappedActivityTitles = ["Tx 6", "Tx 5", "Tx 4", "Goal 4", "Tx 3"];
     private static readonly string[] ExpectedSameDateActivityTitles = ["Tx B", "Tx A", "Goal B", "Goal A"];
-
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"DashboardGoals_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
 
     private static Task<DashboardSummaryDto> GetSummaryAsync(AppDbContext db, string userId = UserId)
     {
@@ -52,7 +45,7 @@ public class DashboardGoalsOverviewTests
     [Fact]
     public async Task Overview_WithSevenGoals_CountsAllSevenWhileListReturnsFive()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.AddRange(Enumerable.Range(1, 7).Select(i => Goal(i, 100m, 25m, completed: i <= 2)));
         await db.SaveChangesAsync();
 
@@ -69,7 +62,7 @@ public class DashboardGoalsOverviewTests
     [Fact]
     public async Task Overview_WhenSavedExceedsTarget_CapsFundedPercentAt100_ButReportsActualTotalSaved()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.AddRange(Goal(1, 100m, 250m, completed: true), Goal(2, 100m, 100m, completed: true));
         await db.SaveChangesAsync();
 
@@ -82,7 +75,7 @@ public class DashboardGoalsOverviewTests
     [Fact]
     public async Task Overview_WhenTotalTargetIsZero_FundedPercentIsNull()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.Add(Goal(1, 0m, 0m));
         await db.SaveChangesAsync();
 
@@ -96,7 +89,7 @@ public class DashboardGoalsOverviewTests
     [Fact]
     public async Task Overview_WithNoGoals_IsEmptyWithNullFundedPercent()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         DashboardSummaryDto summary = await GetSummaryAsync(db);
 
@@ -111,7 +104,7 @@ public class DashboardGoalsOverviewTests
     [Fact]
     public async Task Overview_ExcludesOtherUsersAndSoftDeletedGoals()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.AddRange(
             Goal(1, 200m, 50m),
             Goal(2, 1_000m, 1_000m, completed: true, userId: OtherUserId),
@@ -130,7 +123,7 @@ public class DashboardGoalsOverviewTests
     [Fact]
     public async Task RecentActivity_MixesTransactionsAndGoalsNewestFirst()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.Add(Goal(1, 100m, 10m));
         db.SpreadsheetTransactionRecords.AddRange(
             new SpreadsheetTransactionRecord
@@ -164,7 +157,7 @@ public class DashboardGoalsOverviewTests
     [Fact]
     public async Task Overview_CapsEachGoalAtItsTarget_SoOverFundedGoalsCannotMaskUnfundedOnes()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.AddRange(Goal(1, 1_000m, 2_000m, completed: true), Goal(2, 1_000m, 0m));
         await db.SaveChangesAsync();
 
@@ -176,7 +169,7 @@ public class DashboardGoalsOverviewTests
     [Fact]
     public async Task RecentActivity_ReturnsAtMostFiveItemsNewestFirst()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.AddRange(Enumerable.Range(1, 4).Select(i => Goal(i, 100m, 10m)));
         db.SpreadsheetTransactionRecords.AddRange(Enumerable.Range(1, 6).Select(i => new SpreadsheetTransactionRecord
         {
@@ -199,7 +192,7 @@ public class DashboardGoalsOverviewTests
     [Fact]
     public async Task RecentActivity_WhenDatesTie_OrdersDeterministically()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var date = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
         db.SavingsGoals.AddRange(
             new SavingsGoal { Id = 1, UserId = UserId, Name = "Goal A", TargetAmount = 100m, CreatedAt = date },

@@ -55,7 +55,7 @@ public class TrackerBudgetMonthReader : IBudgetMonthReader
 
         IEnumerable<int> planMonths = plans.Select(p => p.Month);
         IEnumerable<int> txMonths = transactions.Select(t => t.Date.Month);
-        var monthNumbers = planMonths.Union(txMonths).Distinct().OrderBy(m => m).ToList();
+        var monthNumbers = planMonths.Union(txMonths).OrderBy(m => m).ToList();
 
         var plansByMonth = plans.ToDictionary(p => p.Month);
         var txsByMonth = transactions.GroupBy(t => t.Date.Month).ToDictionary(g => g.Key, g => g.ToList());
@@ -158,7 +158,7 @@ public class TrackerBudgetMonthReader : IBudgetMonthReader
             .AsNoTracking()
             .Where(c => c.UserId == userId && categoryIds.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, ct);
-        ReportingConversion conversion = await ConversionAsync(userId,
+        ReportingConversion conversion = await _currencyConverter.PrepareForAccountAsync(userId,
             transactions.Select(t => new MoneyAt(t.CurrencyCode, t.Date)), ct);
 
         return transactions.Select(t =>
@@ -195,14 +195,7 @@ public class TrackerBudgetMonthReader : IBudgetMonthReader
             .Distinct()
             .ToListAsync(ct);
 
-        return planYears.Union(txYears).Distinct().OrderByDescending(y => y).ToList();
-    }
-
-    /// <summary>A conversion into the Account's Reporting Currency, prepared for <paramref name="amounts"/>.</summary>
-    private async Task<ReportingConversion> ConversionAsync(string userId, IEnumerable<MoneyAt> amounts, CancellationToken ct)
-    {
-        string reportingCurrency = await _currencyConverter.GetReportingCurrencyAsync(userId, ct);
-        return await _currencyConverter.PrepareAsync(reportingCurrency, amounts, ct);
+        return planYears.Union(txYears).OrderByDescending(y => y).ToList();
     }
 
     private async Task<BudgetMonthData?> BuildMonthDataAsync(
@@ -222,7 +215,7 @@ public class TrackerBudgetMonthReader : IBudgetMonthReader
         // Lines at the month's rate, transactions at their own day's (ADR 0016); the calculator sees converted figures.
         var monthStart = new DateOnly(year, month, 1);
         List<MonthlyBudgetLine> storedLines = plan?.Lines.ToList() ?? [];
-        ReportingConversion conversion = await ConversionAsync(userId,
+        ReportingConversion conversion = await _currencyConverter.PrepareForAccountAsync(userId,
             transactions.Select(t => new MoneyAt(t.CurrencyCode, t.Date))
                 .Concat(storedLines.Select(l => new MoneyAt(l.CurrencyCode, monthStart))), ct);
         Dictionary<int, MonthlyBudgetLine> lineMap = storedLines.ToDictionary(l => l.CategoryId,

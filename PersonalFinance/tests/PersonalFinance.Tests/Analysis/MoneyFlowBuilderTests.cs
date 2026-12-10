@@ -1,4 +1,4 @@
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Tests.TestSupport;
 using PersonalFinance.Web.Models.Analysis;
 using PersonalFinance.Web.Services;

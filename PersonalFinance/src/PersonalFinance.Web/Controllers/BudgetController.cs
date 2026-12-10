@@ -6,7 +6,6 @@ using PersonalFinance.Shared.Contracts;
 using PersonalFinance.Shared.DTOs.BudgetPlanner;
 using PersonalFinance.Shared.Helpers;
 using PersonalFinance.Web.Infrastructure;
-using System.Security.Claims;
 using PersonalFinance.Web.Infrastructure.Localization;
 using PersonalFinance.Web.Models.Budget;
 using PersonalFinance.Web.Services;
@@ -77,17 +76,8 @@ public class BudgetController : Controller
         // A saved budget keeps its currency; a new one starts in the Reporting Currency (localization spec §2.5).
         model.CurrencyCode = SupportedCurrencies.IsSupported(savedCurrency)
             ? savedCurrency!
-            : await ReportingCurrencyAsync(cancellationToken);
+            : await _preferences.GetReportingCurrencyForAsync(User, cancellationToken);
         return View(model);
-    }
-
-    /// <summary>The Account's Reporting Currency; US dollars when the request carries no Account id.</summary>
-    private async Task<string> ReportingCurrencyAsync(CancellationToken cancellationToken)
-    {
-        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return userId is null
-            ? SupportedCurrencies.DefaultCode
-            : await _preferences.GetReportingCurrencyAsync(userId, cancellationToken);
     }
 
     /// <summary>

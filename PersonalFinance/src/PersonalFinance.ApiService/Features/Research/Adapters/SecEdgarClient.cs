@@ -68,17 +68,12 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
         string url = string.Create(CultureInfo.InvariantCulture,
             $"{BaseUrl}api/xbrl/frames/{concept}/USD/CY{year}Q{quarter}I.json");
 
-        await _gate.WaitAsync(cancellationToken);
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.TryAddWithoutValidation("User-Agent", _settings.UserAgent);
-        using HttpResponseMessage response = await _httpClient.SendAsync(request,
-            HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        using HttpResponseMessage? response = await GetOrNullAsync(url, cancellationToken);
+        if (response is null)
         {
             return [];
         }
 
-        response.EnsureSuccessStatusCode();
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
         FrameResponse? frame = await JsonSerializer.DeserializeAsync<FrameResponse>(body, JsonSerializerOptions.Web,
             cancellationToken);
@@ -102,17 +97,12 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
     {
         string url = string.Create(CultureInfo.InvariantCulture, $"{BaseUrl}submissions/CIK{cik:0000000000}.json");
 
-        await _gate.WaitAsync(cancellationToken);
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.TryAddWithoutValidation("User-Agent", _settings.UserAgent);
-        using HttpResponseMessage response = await _httpClient.SendAsync(request,
-            HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        using HttpResponseMessage? response = await GetOrNullAsync(url, cancellationToken);
+        if (response is null)
         {
             return null;
         }
 
-        response.EnsureSuccessStatusCode();
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
         SubmissionsResponse? submissions = await JsonSerializer.DeserializeAsync<SubmissionsResponse>(body,
             JsonSerializerOptions.Web, cancellationToken);
@@ -169,14 +159,13 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
     {
         string folder = filing.DocumentUrl[..(filing.DocumentUrl.LastIndexOf('/') + 1)];
         string? instance;
-        using (HttpResponseMessage index = await SendAsync($"{folder}index.json", cancellationToken))
+        using (HttpResponseMessage? index = await GetOrNullAsync($"{folder}index.json", cancellationToken))
         {
-            if (index.StatusCode == HttpStatusCode.NotFound)
+            if (index is null)
             {
                 return null;
             }
 
-            index.EnsureSuccessStatusCode();
             await using Stream body = await index.Content.ReadAsStreamAsync(cancellationToken);
             instance = await XbrlInstanceOfAsync(body, cancellationToken);
         }
@@ -186,13 +175,12 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
             return null;
         }
 
-        using HttpResponseMessage response = await SendAsync(folder + instance, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        using HttpResponseMessage? response = await GetOrNullAsync(folder + instance, cancellationToken);
+        if (response is null)
         {
             return null;
         }
 
-        response.EnsureSuccessStatusCode();
         await using Stream xbrl = await response.Content.ReadAsStreamAsync(cancellationToken);
         return await XbrlExpenseRatioParser.ParseAsync(xbrl, cancellationToken);
     }
@@ -220,17 +208,17 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
         CancellationToken cancellationToken)
     {
         var filings = new List<NportFilingRef>();
+        // Reads page after page; the loop ends from inside, at the last page or the first filing that is too old.
         for (int start = 0;; start += FilingListPageSize)
         {
             string url = string.Create(CultureInfo.InvariantCulture,
                 $"{WwwUrl}cgi-bin/browse-edgar?action=getcompany&CIK={Uri.EscapeDataString(filer)}&type={Uri.EscapeDataString(formType)}&dateb=&owner=include&start={start}&count={FilingListPageSize}&output=atom");
-            using HttpResponseMessage response = await SendAsync(url, cancellationToken);
-            if (response.StatusCode == HttpStatusCode.NotFound)
+            using HttpResponseMessage? response = await GetOrNullAsync(url, cancellationToken);
+            if (response is null)
             {
                 return filings;
             }
 
-            response.EnsureSuccessStatusCode();
             await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
             List<NportFilingRef> page = await EdgarFilingListParser.ParseAsync(body, cancellationToken);
             filings.AddRange(page.Where(f => f.FiledOn >= filedFrom));
@@ -244,13 +232,12 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
     /// <inheritdoc />
     public async Task<NportReport?> GetNportReportAsync(NportFilingRef filing, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await SendAsync(filing.DocumentUrl, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        using HttpResponseMessage? response = await GetOrNullAsync(filing.DocumentUrl, cancellationToken);
+        if (response is null)
         {
             return null;
         }
 
-        response.EnsureSuccessStatusCode();
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
         return await NportDocumentParser.ParseAsync(body, cancellationToken);
     }
@@ -258,13 +245,12 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
     /// <inheritdoc />
     public async Task<NportReturns?> GetNportReturnsAsync(NportFilingRef filing, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await SendAsync(filing.DocumentUrl, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        using HttpResponseMessage? response = await GetOrNullAsync(filing.DocumentUrl, cancellationToken);
+        if (response is null)
         {
             return null;
         }
 
-        response.EnsureSuccessStatusCode();
         // Only the head is read: disposing the response stops the download before the holdings.
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
         return await NportDocumentParser.ParseReturnsAsync(body, cancellationToken);
@@ -306,15 +292,14 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
     /// <inheritdoc />
     public async Task<SecCompanySubmissions?> GetCompanySubmissionsAsync(long cik, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await SendAsync(
+        using HttpResponseMessage? response = await GetOrNullAsync(
             string.Create(CultureInfo.InvariantCulture, $"{BaseUrl}submissions/CIK{cik:0000000000}.json"),
             cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        if (response is null)
         {
             return null;
         }
 
-        response.EnsureSuccessStatusCode();
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
         CompanySubmissionsResponse? submissions = await JsonSerializer.DeserializeAsync<CompanySubmissionsResponse>(
             body, JsonSerializerOptions.Web, cancellationToken);
@@ -324,15 +309,14 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
     /// <inheritdoc />
     public async Task<SecCompanyFacts?> GetCompanyFactsAsync(long cik, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await SendAsync(
+        using HttpResponseMessage? response = await GetOrNullAsync(
             string.Create(CultureInfo.InvariantCulture, $"{BaseUrl}api/xbrl/companyfacts/CIK{cik:0000000000}.json"),
             cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        if (response is null)
         {
             return null;
         }
 
-        response.EnsureSuccessStatusCode();
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
         using JsonDocument document = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
         return ParseCompanyFacts(document.RootElement);
@@ -342,14 +326,13 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
     public async Task<IReadOnlyList<string>> GetPressReleaseFileNamesAsync(long cik, string accessionNumber,
         CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await SendAsync(
+        using HttpResponseMessage? response = await GetOrNullAsync(
             EdgarArchive.FileUrl(cik, accessionNumber, $"{accessionNumber}-index-headers.html"), cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        if (response is null)
         {
             return [];
         }
 
-        response.EnsureSuccessStatusCode();
         string indexHeaders = await response.Content.ReadAsStringAsync(cancellationToken);
         return FilingIndexHeadersParser.PressReleaseFileNames(indexHeaders);
     }
@@ -358,14 +341,13 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
     public async Task<string?> GetDocumentHeadAsync(long cik, string accessionNumber, string fileName,
         CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response =
-            await SendAsync(EdgarArchive.FileUrl(cik, accessionNumber, fileName), cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        using HttpResponseMessage? response =
+            await GetOrNullAsync(EdgarArchive.FileUrl(cik, accessionNumber, fileName), cancellationToken);
+        if (response is null)
         {
             return null;
         }
 
-        response.EnsureSuccessStatusCode();
         // A release can run to a megabyte; only its head is read, and the rest is never downloaded.
         await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken);
         byte[] head = new byte[DocumentHeadBytes];
@@ -532,6 +514,32 @@ internal sealed class SecEdgarClient : ISecEdgarClient, ISecCompanyClient
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.TryAddWithoutValidation("User-Agent", _settings.UserAgent);
         return await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+    }
+
+    /// <summary>
+    /// <see cref="SendAsync"/>, then the two checks every caller makes: a 404 means "SEC has no such document" and
+    /// comes back as null, and any other failure status throws. The caller disposes the response it gets.
+    /// </summary>
+    private async Task<HttpResponseMessage?> GetOrNullAsync(string url, CancellationToken cancellationToken)
+    {
+        HttpResponseMessage response = await SendAsync(url, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            response.Dispose();
+            return null;
+        }
+
+        try
+        {
+            response.EnsureSuccessStatusCode();
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+
+        return response;
     }
 
     private static string? BlankToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

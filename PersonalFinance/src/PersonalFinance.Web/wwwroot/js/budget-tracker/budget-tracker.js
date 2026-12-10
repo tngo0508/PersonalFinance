@@ -1,6 +1,27 @@
 /* global PFI18n */
+/**
+ * Budget Tracker page (Views/BudgetTracker/Index.cshtml, BudgetTrackerController).
+ *
+ * The page shows one month's sheet: a row per category with its planned and actual amounts, and the month's
+ * transactions. This file draws that sheet and handles every edit on it.
+ *
+ * Where the data comes from:
+ *  - The first sheet is rendered into the page by the view as window.__initialSheetData, so nothing is fetched on
+ *    load. Changing the month calls GET /BudgetTracker/GetSheet.
+ *  - The category list for the dropdowns comes from GET /BudgetTracker/GetCategories.
+ *  - Every edit goes through sendRequest() to one of: InitializeMonth, SetPlanned, SetActualOverride,
+ *    CreateCategory, UpdateCategory, DeleteCategory, CreateTransaction, UpdateTransaction, DeleteTransaction.
+ *    Most of them answer with the updated sheet, which is drawn again; the rest reload it with loadSheet().
+ *
+ * How the file is laid out, top to bottom: state, formatting helpers, loading, rendering the sheet, the category
+ * and transaction dialogs, event wiring, and init() at the end.
+ */
 (function () {
     'use strict';
+
+    // BudgetCategoryKind, as the server sends it (PersonalFinance.Shared/Enums/BudgetCategoryKind.cs).
+    const KIND_EXPENSE = 1;
+    const KIND_INCOME = 2;
 
     let currentYear = 2026;
     let currentMonth = 10;
@@ -27,6 +48,38 @@
         }
         const container = document.getElementById('budgetTrackerContainer');
         return (container && container.dataset.reportingCurrency) || 'USD';
+    }
+
+    /**
+     * Sends one state-changing request to the BudgetTracker controller and returns its response. Every write on
+     * this page goes through here, so the headers and the error handling are in one place.
+     * @param {string} url - The controller action, with its query string.
+     * @param {string} method - 'POST', 'PUT' or 'DELETE'.
+     * @param {string} failureMessage - Shown when the server gives no message of its own.
+     * @param {object} [body] - Sent as JSON; leave out for a request without a body.
+     * @returns {Promise<Response>} The successful response; call .json() on it when the action returns the sheet.
+     * @throws {Error} When the status is not 2xx, with the server's `error` text or failureMessage.
+     */
+    async function sendRequest (url, method, failureMessage, body) {
+        const headers = {
+            // The antiforgery token: the controller rejects a write without it.
+            'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
+            'X-Requested-With': 'XMLHttpRequest'
+        };
+        const options = { method: method, headers: headers };
+        if (body !== undefined) {
+            headers['Content-Type'] = 'application/json';
+            options.body = JSON.stringify(body);
+        }
+
+        const response = await fetch(url, options);
+        if (!response.ok) {
+            const err = await response.json().catch(() => {
+                return {};
+            });
+            throw new Error(err.error || failureMessage);
+        }
+        return response;
     }
 
     /**
@@ -474,7 +527,7 @@
 
         if (safeActual > safePlanned) {
             const over = document.createElement('div');
-            over.className = kind === 2 ? 'bt-variance__over bt-variance__over--ahead' : 'bt-variance__over';
+            over.className = kind === KIND_INCOME ? 'bt-variance__over bt-variance__over--ahead' : 'bt-variance__over';
             over.style.left = pct(safePlanned);
             over.style.width = pct(safeActual - safePlanned);
             mark.appendChild(over);
@@ -844,25 +897,12 @@
 
             try {
                 setLoading(true);
-                const response = await fetch(
+                const response = await sendRequest(
                     `/BudgetTracker/SetPlanned?year=${currentYear}&month=${currentMonth}&categoryId=${categoryId}`,
-                    {
-                        method: 'PUT',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
-                            'X-Requested-With': 'XMLHttpRequest'
-                        },
-                        body: JSON.stringify({ amount: newVal })
-                    }
+                    'PUT',
+                    PFI18n.t('BudgetTracker.Js.PlannedFailed'),
+                    { amount: newVal }
                 );
-
-                if (!response.ok) {
-                    const err = await response.json().catch(() => {
-                        return {};
-                    });
-                    throw new Error(err.error || PFI18n.t('BudgetTracker.Js.PlannedFailed'));
-                }
 
                 const updatedSheet = await response.json();
                 applyUpdatedSheet(updatedSheet);
@@ -928,7 +968,7 @@
 
         txList.forEach((tx) => {
             const tr = document.createElement('tr');
-            const isIncome = tx.kind === 2;
+            const isIncome = tx.kind === KIND_INCOME;
 
             const tdDate = document.createElement('td');
             tdDate.className = 'bt-journal__date';
@@ -1092,26 +1132,16 @@
      * @throws {Error} When the server rejects the update.
      */
     async function putCategorySortOrder (category, sortOrder) {
-        const response = await fetch(`/BudgetTracker/UpdateCategory?id=${category.id}`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: JSON.stringify({
+        await sendRequest(
+            `/BudgetTracker/UpdateCategory?id=${category.id}`,
+            'PUT',
+            PFI18n.t('BudgetTracker.Js.ReorderFailed'),
+            {
                 name: category.name,
                 kind: category.kind,
                 sortOrder: sortOrder
-            })
-        });
-
-        if (!response.ok) {
-            const err = await response.json().catch(() => {
-                return {};
-            });
-            throw new Error(err.error || PFI18n.t('BudgetTracker.Js.ReorderFailed'));
-        }
+            }
+        );
     }
 
     /**
@@ -1206,26 +1236,16 @@
             setLoading(true);
             showModalAlert('alertEditCategory', null);
 
-            const response = await fetch(`/BudgetTracker/UpdateCategory?id=${catId}`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: JSON.stringify({
+            await sendRequest(
+                `/BudgetTracker/UpdateCategory?id=${catId}`,
+                'PUT',
+                PFI18n.t('BudgetTracker.Js.UpdateCategoryFailed'),
+                {
                     name: name,
                     kind: kind,
                     sortOrder: sortOrder
-                })
-            });
-
-            if (!response.ok) {
-                const err = await response.json().catch(() => {
-                    return {};
-                });
-                throw new Error(err.error || PFI18n.t('BudgetTracker.Js.UpdateCategoryFailed'));
-            }
+                }
+            );
 
             if (modalEditCategoryInstance) {
                 modalEditCategoryInstance.hide();
@@ -1292,25 +1312,12 @@
     async function revertActualOverride (categoryId) {
         try {
             setLoading(true);
-            const response = await fetch(
+            const response = await sendRequest(
                 `/BudgetTracker/SetActualOverride?year=${currentYear}&month=${currentMonth}&categoryId=${categoryId}`,
-                {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify({ amount: null })
-                }
+                'PUT',
+                PFI18n.t('BudgetTracker.Js.RevertFailed'),
+                { amount: null }
             );
-
-            if (!response.ok) {
-                const err = await response.json().catch(() => {
-                    return {};
-                });
-                throw new Error(err.error || PFI18n.t('BudgetTracker.Js.RevertFailed'));
-            }
 
             const updatedSheet = await response.json();
             applyUpdatedSheet(updatedSheet);
@@ -1441,7 +1448,7 @@
                 opt.selected = true;
             }
 
-            if (cat.kind === 1) {
+            if (cat.kind === KIND_EXPENSE) {
                 expGroup.appendChild(opt);
             } else {
                 incGroup.appendChild(opt);
@@ -1483,20 +1490,11 @@
                     btnDelete.disabled = true;
                 }
                 setLoading(true);
-                const response = await fetch(`/BudgetTracker/DeleteCategory?id=${row.categoryId}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
-                });
-
-                if (!response.ok) {
-                    const err = await response.json().catch(() => {
-                        return {};
-                    });
-                    throw new Error(err.error || PFI18n.t('BudgetTracker.Js.ArchiveFailed'));
-                }
+                await sendRequest(
+                    `/BudgetTracker/DeleteCategory?id=${row.categoryId}`,
+                    'DELETE',
+                    PFI18n.t('BudgetTracker.Js.ArchiveFailed')
+                );
 
                 pendingDeleteAction = null;
                 if (modalDeleteConfirmInstance) {
@@ -1550,20 +1548,11 @@
                     btnDelete.disabled = true;
                 }
                 setLoading(true);
-                const response = await fetch(`/BudgetTracker/DeleteTransaction?id=${tx.id}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
-                });
-
-                if (!response.ok) {
-                    const err = await response.json().catch(() => {
-                        return {};
-                    });
-                    throw new Error(err.error || PFI18n.t('BudgetTracker.Js.DeleteTransactionFailed'));
-                }
+                await sendRequest(
+                    `/BudgetTracker/DeleteTransaction?id=${tx.id}`,
+                    'DELETE',
+                    PFI18n.t('BudgetTracker.Js.DeleteTransactionFailed')
+                );
 
                 pendingDeleteAction = null;
                 if (modalDeleteConfirmInstance) {
@@ -1773,26 +1762,16 @@
             }
             setLoading(true);
 
-            const response = await fetch('/BudgetTracker/InitializeMonth', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: JSON.stringify({
+            const response = await sendRequest(
+                '/BudgetTracker/InitializeMonth',
+                'POST',
+                PFI18n.t('BudgetTracker.Js.InitializeFailed'),
+                {
                     year: currentYear,
                     month: currentMonth,
                     copyFromPrevious: copyFromPrevious
-                })
-            });
-
-            if (!response.ok) {
-                const err = await response.json().catch(() => {
-                    return {};
-                });
-                throw new Error(err.error || PFI18n.t('BudgetTracker.Js.InitializeFailed'));
-            }
+                }
+            );
 
             const updatedSheet = await response.json();
             applyUpdatedSheet(updatedSheet);
@@ -1845,26 +1824,16 @@
             setLoading(true);
             showModalAlert('alertAddCategory', null);
 
-            const response = await fetch('/BudgetTracker/CreateCategory', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: JSON.stringify({
+            await sendRequest(
+                '/BudgetTracker/CreateCategory',
+                'POST',
+                PFI18n.t('BudgetTracker.Js.CreateCategoryFailed'),
+                {
                     name: name,
                     kind: kind,
                     sortOrder: newSortOrder
-                })
-            });
-
-            if (!response.ok) {
-                const err = await response.json().catch(() => {
-                    return {};
-                });
-                throw new Error(err.error || PFI18n.t('BudgetTracker.Js.CreateCategoryFailed'));
-            }
+                }
+            );
 
             if (modalAddCategoryInstance) {
                 modalAddCategoryInstance.hide();
@@ -1906,25 +1875,12 @@
             setLoading(true);
             showModalAlert('alertActualOverride', null);
 
-            const response = await fetch(
+            const response = await sendRequest(
                 `/BudgetTracker/SetActualOverride?year=${currentYear}&month=${currentMonth}&categoryId=${catId}`,
-                {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify({ amount: amount, currencyCode: currencyValue('selectOverrideCurrency') })
-                }
+                'PUT',
+                PFI18n.t('BudgetTracker.Js.OverrideFailed'),
+                { amount: amount, currencyCode: currencyValue('selectOverrideCurrency') }
             );
-
-            if (!response.ok) {
-                const err = await response.json().catch(() => {
-                    return {};
-                });
-                throw new Error(err.error || PFI18n.t('BudgetTracker.Js.OverrideFailed'));
-            }
 
             if (modalActualOverrideInstance) {
                 modalActualOverrideInstance.hide();
@@ -1993,22 +1949,12 @@
                 : '/BudgetTracker/CreateTransaction';
             const method = txId ? 'PUT' : 'POST';
 
-            const response = await fetch(url, {
-                method: method,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'RequestVerificationToken': window.PFUtils.getAntiForgeryToken(),
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: JSON.stringify(payload)
-            });
-
-            if (!response.ok) {
-                const err = await response.json().catch(() => {
-                    return {};
-                });
-                throw new Error(err.error || PFI18n.t('BudgetTracker.Js.SaveTransactionFailed'));
-            }
+            await sendRequest(
+                url,
+                method,
+                PFI18n.t('BudgetTracker.Js.SaveTransactionFailed'),
+                payload
+            );
 
             if (modalTransactionInstance) {
                 modalTransactionInstance.hide();

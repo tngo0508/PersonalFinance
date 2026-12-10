@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Localization;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.Helpers;
 using PersonalFinance.Web.Models.Analysis;
 

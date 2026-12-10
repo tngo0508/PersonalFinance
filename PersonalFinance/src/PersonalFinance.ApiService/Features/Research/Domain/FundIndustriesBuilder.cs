@@ -228,9 +228,14 @@ internal static class FundIndustriesBuilder
     /// <summary>A SIC industry within an office; <see cref="Name"/> is the SIC description for display.</summary>
     private sealed record IndustryKey(SectorsOffice Office, string? SicCode, string Name);
 
-    private sealed class FundTotals(LatestFundReport latest)
+    private sealed class FundTotals
     {
-        public LatestFundReport Latest { get; } = latest;
+        public FundTotals(LatestFundReport latest)
+        {
+            Latest = latest;
+        }
+
+        public LatestFundReport Latest { get; }
 
         public Dictionary<IndustryKey, Dictionary<long, decimal>> Industries { get; } = [];
 

@@ -20,9 +20,6 @@ public class ResearchSectorsGroupingTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 23, 12, 0, 0, TimeSpan.Zero);
 
-    private static AppDbContext CreateContext(string name) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(name).Options);
-
     private static ResearchService CreateService(AppDbContext db, StubSecHandler handler,
         int submissionsPerRefresh = 5_000)
     {
@@ -52,7 +49,7 @@ public class ResearchSectorsGroupingTests
     [Fact]
     public async Task RefreshAsync_SumsTheFilersOutsideTheLargest500_IntoOtherPerSicIndustry()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         var handler = new StubSecHandler();
         // 500 banks worth 1,000,000 dollars and up, then four smaller filers: two banks and two software companies.
         List<Filer> filers = Enumerable.Range(1, 500)
@@ -87,7 +84,7 @@ public class ResearchSectorsGroupingTests
     [Fact]
     public async Task RefreshAsync_TakesTheOfficeFromOwnerOrg_ThenTheSicCode_ThenTheMajorGroup_ElseUnassigned()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         var handler = new StubSecHandler();
         handler.Frames["CY2025Q2I"] = Enumerable.Range(1, 7).Select(i => new Filer(i, $"FILER {i}", i * 10m)).ToList();
         handler.Submissions[1] = new Submission("CHIP ONE", "3674", "SEMICONDUCTORS & RELATED DEVICES", "06 Technology");
@@ -113,7 +110,7 @@ public class ResearchSectorsGroupingTests
     [Fact]
     public async Task RefreshAsync_FlagsTechnology_ForTheTechnologyOffice_AndSic3570To3579And3670To3679_Only()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         var handler = new StubSecHandler();
         (string Sic, string OwnerOrg)[] industries =
         [
@@ -141,7 +138,7 @@ public class ResearchSectorsGroupingTests
     [Fact]
     public async Task RefreshAsync_TitleCasesNames_AndTakesTheTickerFromTheSubmissions()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         var handler = new StubSecHandler();
         handler.Frames["CY2025Q2I"] =
         [
@@ -173,12 +170,12 @@ public class ResearchSectorsGroupingTests
             handler.Submissions[cik] = new Submission($"FILER {cik}", "6022", "STATE COMMERCIAL BANKS", "02 Finance");
         }
 
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await RefreshAndReadAsync(CreateService(db, handler));
         }
 
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         SectorsSnapshotDto snapshot = await RefreshAndReadAsync(CreateService(later, handler));
 
         // The smallest filer (CIK 1) is outside the 500: read once. The ranked filers are re-read on every refresh.
@@ -190,7 +187,7 @@ public class ResearchSectorsGroupingTests
     [Fact]
     public async Task RefreshAsync_ReadsNewFilersOutsideTheLargest500_LargestFirst_UpToTheConfiguredBudget()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         var handler = new StubSecHandler();
         handler.Frames["CY2025Q2I"] = Enumerable.Range(1, 502).Select(i => new Filer(i, $"FILER {i}", 1_000m + i)).ToList();
         foreach (int cik in Enumerable.Range(1, 502))

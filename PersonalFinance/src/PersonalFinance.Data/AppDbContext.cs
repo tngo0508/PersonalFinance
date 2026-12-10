@@ -206,7 +206,60 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
     {
         base.OnModelCreating(builder);
 
-        // Global query filters for soft deletes — automatically exclude soft-deleted records
+        // One Configure method per entity (or small group of entities), below in the same order. Each sets what the
+        // entity's own attributes cannot: keys, column lengths and precision, indexes, relationships and delete
+        // behaviour. The order of these calls is kept as it was, so the EF model is built exactly as before.
+        ConfigureSoftDeleteFilters(builder);
+        ConfigureAiUsageRecord(builder);
+        ConfigureIdentityKeyLengths(builder);
+
+        // --- Google Drive and Net Worth ---
+        ConfigureGoogleDriveConnection(builder);
+        ConfigureGoogleDriveCachedFile(builder);
+        ConfigureNetWorthParameters(builder);
+
+        // --- Community (Guild Hall) ---
+        ConfigureCommunity(builder);
+
+        // --- Personal Finance entities ---
+        ConfigureUserBudgetAllocation(builder);
+        ConfigureSavingsGoal(builder);
+        ConfigureContribution(builder);
+        ConfigureSavedArticle(builder);
+
+        // --- Spreadsheet Analysis entities ---
+        ConfigureSpreadsheetBudgetSnapshot(builder);
+        ConfigureSpreadsheetTransactionRecord(builder);
+        ConfigureNotification(builder);
+
+        // --- Budget Tracker entities ---
+        ConfigureBudgetCategory(builder);
+        ConfigureMonthlyBudgetPlan(builder);
+        ConfigureMonthlyBudgetLine(builder);
+        ConfigureBudgetTransaction(builder);
+        ConfigureUserBudgetSourcePreference(builder);
+
+        // --- Account: preferences, consent, feedback, deletion ---
+        ConfigureUserPreference(builder);
+        ConfigureUserConsent(builder);
+        ConfigureFeedback(builder);
+        ConfigureDeletionRequest(builder);
+
+        // --- Research, currency, Money Priorities, Investment Calculator, the Atelier ---
+        ConfigureResearchSnapshot(builder);
+        ConfigureExchangeRate(builder);
+        ConfigurePriorityWalk(builder);
+        ConfigureInvestmentScenario(builder);
+        ConfigureJourneyProgress(builder);
+    }
+
+    /// <summary>
+    /// Global query filters for soft deletes: every query on these entities leaves out rows with
+    /// <c>IsDeleted</c> set, unless it calls <c>IgnoreQueryFilters()</c>. A new <c>AuditableEntity</c> needs a line
+    /// here.
+    /// </summary>
+    private static void ConfigureSoftDeleteFilters(ModelBuilder builder)
+    {
         builder.Entity<NetWorthParameters>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<SavingsGoal>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<Contribution>().HasQueryFilter(e => !e.IsDeleted);
@@ -235,8 +288,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
         builder.Entity<LessonCompletion>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<ReviewCardState>().HasQueryFilter(e => !e.IsDeleted);
         builder.Entity<InvestmentScenario>().HasQueryFilter(e => !e.IsDeleted);
+    }
 
-        // Configure AiUsageRecord entity — usage records are never soft-deleted
+    /// <summary>Usage records are never soft-deleted.</summary>
+    private static void ConfigureAiUsageRecord(ModelBuilder builder)
+    {
         builder.Entity<AiUsageRecord>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -246,9 +302,14 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             entity.HasIndex(e => e.UserId);
             entity.HasIndex(e => e.CreatedAt);
         });
+    }
 
-        // Explicit Identity key/FK lengths so both providers (and design-time scaffolding) produce
-        // bounded string columns. SQL Server cannot index or key nvarchar(max).
+    /// <summary>
+    /// Explicit Identity key and foreign-key lengths, so the string columns are bounded: SQL Server cannot index or key
+    /// <c>nvarchar(max)</c>.
+    /// </summary>
+    private static void ConfigureIdentityKeyLengths(ModelBuilder builder)
+    {
         const int identityKeyMaxLength = 450;
         const int identityLoginTokenMaxLength = 128;
 
@@ -285,9 +346,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
         {
             entity.Property(e => e.RoleId).HasMaxLength(identityKeyMaxLength);
         });
+    }
 
-
-        // Configure GoogleDriveConnection entity
+    private static void ConfigureGoogleDriveConnection(ModelBuilder builder)
+    {
         builder.Entity<GoogleDriveConnection>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -309,8 +371,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
                 .HasForeignKey(e => e.ConnectionId)
                 .OnDelete(DeleteBehavior.ClientSetNull);
         });
+    }
 
-        // Configure GoogleDriveCachedFile entity
+    private static void ConfigureGoogleDriveCachedFile(ModelBuilder builder)
+    {
         builder.Entity<GoogleDriveCachedFile>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -327,8 +391,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             entity.HasIndex(e => e.ConnectionId);
             entity.HasIndex(e => new { e.ConnectionId, e.DriveFileId });
         });
+    }
 
-        // Configure NetWorthParameters entity — one record per user
+    /// <summary>One record per user.</summary>
+    private static void ConfigureNetWorthParameters(ModelBuilder builder)
+    {
         builder.Entity<NetWorthParameters>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -348,12 +415,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             entity.Property(e => e.AggressiveSavings).HasPrecision(decimalPrecision, decimalScale);
             ConfigureCurrencyCode(entity);
         });
+    }
 
-        ConfigureCommunity(builder);
-
-        // --- Personal Finance entities ---
-
-        // Configure UserBudgetAllocation entity
+    private static void ConfigureUserBudgetAllocation(ModelBuilder builder)
+    {
         builder.Entity<UserBudgetAllocation>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -375,8 +440,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             entity.Property(e => e.MiscellaneousAmount).HasPrecision(decPrec, decScale);
             ConfigureCurrencyCode(entity);
         });
+    }
 
-        // Configure SavingsGoal entity
+    private static void ConfigureSavingsGoal(ModelBuilder builder)
+    {
         builder.Entity<SavingsGoal>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -390,8 +457,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             entity.Property(e => e.CurrentAmount).HasPrecision(decPrec2, decScale2);
             ConfigureCurrencyCode(entity);
         });
+    }
 
-        // Configure Contribution entity — a Savings Goal's dated deposits and withdrawals
+    /// <summary>A Savings Goal's dated deposits and withdrawals.</summary>
+    private static void ConfigureContribution(ModelBuilder builder)
+    {
         builder.Entity<Contribution>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -407,8 +477,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
                 .HasForeignKey(e => e.SavingsGoalId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+    }
 
-        // Configure SavedArticle entity
+    private static void ConfigureSavedArticle(ModelBuilder builder)
+    {
         builder.Entity<SavedArticle>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -422,10 +494,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             entity.HasIndex(e => new { e.UserId, e.Url }).IsUnique();
             entity.HasIndex(e => e.UserId);
         });
+    }
 
-        // --- Spreadsheet Analysis entities ---
-
-        // Configure SpreadsheetBudgetSnapshot entity
+    private static void ConfigureSpreadsheetBudgetSnapshot(ModelBuilder builder)
+    {
         builder.Entity<SpreadsheetBudgetSnapshot>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -458,8 +530,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
                 .HasForeignKey(e => e.SnapshotId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+    }
 
-        // Configure SpreadsheetTransactionRecord entity
+    private static void ConfigureSpreadsheetTransactionRecord(ModelBuilder builder)
+    {
         builder.Entity<SpreadsheetTransactionRecord>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -488,8 +562,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
                 .HasForeignKey(e => e.ConnectionId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+    }
 
-        // Configure Notification entity
+    private static void ConfigureNotification(ModelBuilder builder)
+    {
         builder.Entity<Notification>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -505,10 +581,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             entity.HasIndex(e => e.UserId);
             entity.HasIndex(e => new { e.UserId, e.IsRead });
         });
+    }
 
-        // --- Budget Tracker entities ---
-
-        // Configure BudgetCategory entity — unique per user and kind among non-deleted rows
+    /// <summary>Unique per user and kind among non-deleted rows.</summary>
+    private static void ConfigureBudgetCategory(ModelBuilder builder)
+    {
         builder.Entity<BudgetCategory>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -519,8 +596,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
                 .IsUnique()
                 .HasFilter("[IsDeleted] = 0");
         });
+    }
 
-        // Configure MonthlyBudgetPlan entity — one plan per user and calendar month among non-deleted rows
+    /// <summary>One plan per user and calendar month among non-deleted rows.</summary>
+    private static void ConfigureMonthlyBudgetPlan(ModelBuilder builder)
+    {
         builder.Entity<MonthlyBudgetPlan>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -534,8 +614,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
                 .HasForeignKey(e => e.PlanId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+    }
 
-        // Configure MonthlyBudgetLine entity — one line per plan and category among non-deleted rows
+    /// <summary>One line per plan and category among non-deleted rows.</summary>
+    private static void ConfigureMonthlyBudgetLine(ModelBuilder builder)
+    {
         builder.Entity<MonthlyBudgetLine>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -552,8 +635,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
                 .HasForeignKey(e => e.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+    }
 
-        // Configure BudgetTransaction entity — month membership is a date-range query on Date
+    /// <summary>Month membership is a date-range query on Date.</summary>
+    private static void ConfigureBudgetTransaction(ModelBuilder builder)
+    {
         builder.Entity<BudgetTransaction>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -569,8 +655,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
                 .HasForeignKey(e => e.CategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+    }
 
-        // Configure UserBudgetSourcePreference entity — one preference per user
+    /// <summary>One preference per user.</summary>
+    private static void ConfigureUserBudgetSourcePreference(ModelBuilder builder)
+    {
         builder.Entity<UserBudgetSourcePreference>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -580,10 +669,10 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
                 .IsUnique()
                 .HasFilter("[IsDeleted] = 0");
         });
+    }
 
-        ConfigureUserPreference(builder);
-
-        // Configure UserConsent entity
+    private static void ConfigureUserConsent(ModelBuilder builder)
+    {
         builder.Entity<UserConsent>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -592,8 +681,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             entity.Property(e => e.IpAddress).HasMaxLength(45);
             entity.HasIndex(e => e.UserId);
         });
+    }
 
-        // Configure Feedback entity — the Admin inbox lists by status, newest first
+    /// <summary>The Admin inbox lists by status, newest first.</summary>
+    private static void ConfigureFeedback(ModelBuilder builder)
+    {
         builder.Entity<Feedback>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -605,8 +697,11 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             entity.HasIndex(e => e.UserId);
             entity.HasIndex(e => new { e.Status, e.CreatedAt });
         });
+    }
 
-        // Configure DeletionRequest entity — looked up by Account, by cancel token, and by the Purge (status, due date)
+    /// <summary>Looked up by Account, by cancel token, and by the Purge (status, due date).</summary>
+    private static void ConfigureDeletionRequest(ModelBuilder builder)
+    {
         builder.Entity<DeletionRequest>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -618,12 +713,6 @@ public class AppDbContext : IdentityDbContext<IdentityUser>, IDataProtectionKeyC
             entity.HasIndex(e => e.CancelTokenHash).IsUnique();
             entity.HasIndex(e => new { e.Status, e.PurgeAfter });
         });
-
-        ConfigureResearchSnapshot(builder);
-        ConfigureExchangeRate(builder);
-        ConfigurePriorityWalk(builder);
-        ConfigureInvestmentScenario(builder);
-        ConfigureJourneyProgress(builder);
     }
 
     /// <summary>

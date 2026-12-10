@@ -24,9 +24,6 @@ public class ResearchMacroServiceTests
     private static readonly string Samples =
         Path.Combine(RepositoryRoot.Find(), "PersonalFinance", "tests", "PersonalFinance.Tests", "Research", "MacroSamples");
 
-    private static AppDbContext CreateContext(string name) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(name).Options);
-
     /// <summary>The service with no funds configured, over the recorded sources; SEC and the World Bank answer 503.</summary>
     private static ResearchService CreateService(AppDbContext db, RecordedSources sources,
         IReadOnlyList<RecessionPeriod>? recessions = null)
@@ -93,7 +90,7 @@ public class ResearchMacroServiceTests
     [Fact]
     public async Task RefreshAsync_BuildsTheMacroSnapshotFromTheRecordedFiles_OneRowPerMonth()
     {
-        await using AppDbContext db = CreateContext($"Macro_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Macro_{Guid.NewGuid():N}");
         var sources = new RecordedSources();
         ResearchService service = CreateService(db, sources);
 
@@ -118,13 +115,13 @@ public class ResearchMacroServiceTests
     {
         string database = $"Macro_{Guid.NewGuid():N}";
         var sources = new RecordedSources();
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await CreateService(db, sources).RefreshAsync();
         }
 
         sources.FedDown = true;
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         ResearchService service = CreateService(later, sources);
         ResearchRefreshSummary summary = await service.RefreshAsync();
         MacroSnapshotDto snapshot = (await service.GetMacroAsync()).Snapshot!;
@@ -138,7 +135,7 @@ public class ResearchMacroServiceTests
     [Fact]
     public async Task RefreshAsync_WhenBlsCannotBeRead_FailsTheMacroDataset_AndLeavesItNeverLoaded()
     {
-        await using AppDbContext db = CreateContext($"Macro_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Macro_{Guid.NewGuid():N}");
         ResearchService service = CreateService(db, new RecordedSources { BlsDown = true });
 
         ResearchRefreshSummary summary = await service.RefreshAsync();
@@ -182,7 +179,7 @@ public class ResearchMacroServiceTests
     [Fact]
     public async Task GetMacroAsync_AddsTheConfiguredRecessions_AsTheyAreConfiguredNow_LeavingOutUnreadableEntries()
     {
-        await using AppDbContext db = CreateContext($"Macro_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Macro_{Guid.NewGuid():N}");
         var sources = new RecordedSources();
         await CreateService(db, sources).RefreshAsync();
 

@@ -23,9 +23,6 @@ public class ResearchServiceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 23, 12, 0, 0, TimeSpan.Zero);
 
-    private static AppDbContext CreateContext(string name) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(name).Options);
-
     private static ResearchService CreateService(AppDbContext db, StubSecHandler handler, int firstYear = 2024,
         IReadOnlyList<FilerYear>? exclusions = null, ILoggerProvider? logs = null,
         IReadOnlyList<FilerYear>? keeps = null)
@@ -46,7 +43,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_TakesEachFilersLatestQuarterlyFrame_SoAFilerWhoseFiscalQ2IsNotCalendarQ2IsIncluded()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         var handler = new StubSecHandler();
         // Apple-like filer: September fiscal year, so its fiscal Q2 ends in March (calendar Q1). Values stay under
         // the 1 trillion a filer with no other year may have.
@@ -78,7 +75,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_CoversEveryYearFromTheFirstToLastYear_LeavingOutYearsWithNoFilers()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         var handler = new StubSecHandler();
         handler.Frames["CY2023Q2I"] = [new Filer(1, "ALPHA", "2023-06-30", 10m)];
         handler.Frames["CY2025Q2I"] = [new Filer(1, "ALPHA RENAMED", "2025-06-30", 30m)];
@@ -97,7 +94,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_RanksEqualValuesByCik_SoReadsAreDeterministic()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         var handler = new StubSecHandler();
         handler.Frames["CY2025Q2I"] =
         [
@@ -121,13 +118,13 @@ public class ResearchServiceTests
         string database = $"Research_{Guid.NewGuid():N}";
         var handler = new StubSecHandler();
         handler.Frames["CY2025Q2I"] = [new Filer(1, "ALPHA", "2025-06-30", 10m)];
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await CreateService(db, handler, firstYear: 2025).RefreshAsync();
         }
 
         handler.Fail = true;
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         ResearchService service = CreateService(later, handler, firstYear: 2025);
         ResearchRefreshSummary summary = await service.RefreshAsync();
         ResearchSnapshotResult<SectorsSnapshotDto> result = await service.GetSectorsAsync();
@@ -141,7 +138,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_WhenSecHasNoData_StaysNeverLoaded()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
 
         ResearchService service = CreateService(db, new StubSecHandler(), firstYear: 2025);
         ResearchRefreshSummary summary = await service.RefreshAsync();
@@ -153,7 +150,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_SendsTheConfiguredUserAgent_OnEveryRequest()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         var handler = new StubSecHandler();
         handler.Frames["CY2025Q2I"] = [new Filer(1, "ALPHA", "2025-06-30", 10m)];
 
@@ -166,7 +163,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_DropsAValueOver200TimesTheFilersTotalAssets_AndKeepsAFastGrowingCompany()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         StubSecHandler handler = HandlerWithNvidia();
         // Reports far too high every year, so its other years do not give it away.
         AddFloat(handler, 2024, new Filer(1, "INFLATED CO", "2024-06-30", 680_000_000_000m));
@@ -183,7 +180,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_DropsAValueOver30TimesTheFilersNearestOtherYear_AndKeepsAFastGrowingCompany()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         StubSecHandler handler = HandlerWithNvidia();
         // One year about 1000x too high; SEC has no total assets for it.
         AddFloat(handler, 2023, new Filer(2, "ONE BAD YEAR CO", "2023-06-30", 9_000_000_000m));
@@ -203,7 +200,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_TreatsAYearReportedAsZeroAsNoOtherYear()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         StubSecHandler handler = HandlerWithNvidia();
         // SEC holds a zero for years a filer reported no Public Float, e.g. the year it merged into a new CIK.
         AddFloat(handler, 2024, new Filer(8, "NEWLY MERGED CO", "2024-06-30", 0m));
@@ -221,7 +218,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_DropsAValueOver6Trillion_AndKeepsAFastGrowingCompany()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         StubSecHandler handler = HandlerWithNvidia();
         // Over 6 trillion every year, steady, and SEC has no total assets for it: nothing else gives it away.
         AddFloat(handler, 2024, new Filer(4, "SIX TRILLION CO", "2024-06-30", 6_000_000_000_000m)); // kept
@@ -236,7 +233,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_DropsAValueOver1TrillionFromAFilerWithNoOtherYear_AndKeepsAFastGrowingCompany()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         StubSecHandler handler = HandlerWithNvidia();
         // Filers SEC has in one year only, with no total assets.
         AddFloat(handler, 2025, new Filer(5, "ONE YEAR GIANT CO", "2025-06-30", 1_200_000_000_000m)); // dropped
@@ -252,7 +249,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_DropsAFilerYearOnTheExclusionList_AndKeepsAFastGrowingCompany()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         StubSecHandler handler = HandlerWithNvidia();
         // Too high in 2024 but within every rule: only the exclusion list catches it.
         AddFloat(handler, 2023, new Filer(7, "HAND PICKED CO", "2023-06-30", 10_000_000_000m));
@@ -268,7 +265,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_KeepsAFilerYearOnTheKeepList_ThatGrewOver30Times()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         StubSecHandler handler = HandlerWithNvidia();
         // A real company that grew 40x in a year (e.g. a spin-off's first full year): only the keep list saves it.
         AddFloat(handler, 2024, new Filer(10, "SPUN OFF CO", "2024-06-30", 1_000_000_000m));
@@ -287,7 +284,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_StillDropsAFilerYearOnTheKeepList_ThatIsOver200TimesItsTotalAssets()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         StubSecHandler handler = HandlerWithNvidia();
         AddFloat(handler, 2024, new Filer(11, "KEPT BUT INFLATED CO", "2024-06-30", 1_000_000_000m));
         AddFloat(handler, 2025, new Filer(11, "KEPT BUT INFLATED CO", "2025-06-30", 40_000_000_000m));
@@ -302,7 +299,7 @@ public class ResearchServiceTests
     [Fact]
     public async Task RefreshAsync_LogsEachDroppedValueByFilerAndYearOnly()
     {
-        await using AppDbContext db = CreateContext($"Research_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"Research_{Guid.NewGuid():N}");
         StubSecHandler handler = HandlerWithNvidia();
         AddFloat(handler, 2025, new Filer(4321, "SECRETIVE NAME CO", "2025-06-30", 6_800_000_000_000m));
         var logs = new SectorsLogs();

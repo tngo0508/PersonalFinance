@@ -9,7 +9,7 @@ using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.Constants;
 using PersonalFinance.Shared.DTOs.Currency;
 using ApiErrorEntryDto = PersonalFinance.Shared.Contracts.ApiErrorEntryDto;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.Enums;
 using PersonalFinance.Shared.Helpers;
 
@@ -552,8 +552,6 @@ internal sealed class SpreadsheetAnalysisService : ISpreadsheetAnalysisService
         }
     }
 
-    #region Private Helper Methods
-
     private async Task<int> GetCurrentMonthForVelocityAsync(string userId, int year,
         CancellationToken cancellationToken)
     {
@@ -670,7 +668,6 @@ internal sealed class SpreadsheetAnalysisService : ISpreadsheetAnalysisService
         return "Within Budget";
     }
 
-    #endregion
 }
 
 /// <summary>

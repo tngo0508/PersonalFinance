@@ -8,8 +8,15 @@ namespace PersonalFinance.ApiService.Infrastructure;
 ///     status code and <see cref="PersonalFinance.Shared.Contracts.ApiErrorDto"/> body (ADR 0017). Any other exception
 ///     is left to the normal pipeline.
 /// </summary>
-public sealed class ApiErrorExceptionFilter(ILogger<ApiErrorExceptionFilter> logger) : IExceptionFilter
+public sealed class ApiErrorExceptionFilter : IExceptionFilter
 {
+    private readonly ILogger<ApiErrorExceptionFilter> _logger;
+
+    public ApiErrorExceptionFilter(ILogger<ApiErrorExceptionFilter> logger)
+    {
+        _logger = logger;
+    }
+
     /// <inheritdoc />
     public void OnException(ExceptionContext context)
     {
@@ -18,9 +25,9 @@ public sealed class ApiErrorExceptionFilter(ILogger<ApiErrorExceptionFilter> log
             return;
         }
 
-        if (logger.IsEnabled(LogLevel.Information))
+        if (_logger.IsEnabled(LogLevel.Information))
         {
-            logger.LogInformation("Request rejected with {ErrorKey} ({StatusCode})", error.Key, error.StatusCode);
+            _logger.LogInformation("Request rejected with {ErrorKey} ({StatusCode})", error.Key, error.StatusCode);
         }
 
         context.Result = new ObjectResult(error.ToDto()) { StatusCode = error.StatusCode };

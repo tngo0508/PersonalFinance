@@ -22,11 +22,6 @@ public class WatchlistServiceTests
 
     private readonly FixedTimeProvider _clock = new(new DateTimeOffset(2026, 10, 23, 12, 0, 0, TimeSpan.Zero));
 
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"Watchlist_{Guid.NewGuid():N}")
-            .Options);
-
     private WatchlistService CreateService(AppDbContext db) =>
         new(db, _clock, NullLogger<WatchlistService>.Instance);
 
@@ -39,7 +34,7 @@ public class WatchlistServiceTests
     [Fact]
     public void SavedArticles_AreUniquePerAccountAndUrl_IncludingRemovedOnes()
     {
-        using AppDbContext db = CreateContext();
+        using AppDbContext db = TestDb.CreateContext();
 
         IIndex index = Assert.Single(db.Model.FindEntityType(typeof(SavedArticle))!.GetIndexes(), i => i.IsUnique);
 
@@ -50,7 +45,7 @@ public class WatchlistServiceTests
     [Fact]
     public async Task Save_StoresTheArticleForTheAccount_AtTheCurrentTime()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         SaveArticleResultDto result = await CreateService(db).SaveArticleAsync(UserId, Article(notes: "Read later"));
 
@@ -67,7 +62,7 @@ public class WatchlistServiceTests
     [Fact]
     public async Task Save_TheSameUrlAgain_ReturnsAlreadySaved_KeepsOneRow_AndUpdatesTheNotes()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         WatchlistService service = CreateService(db);
         SaveArticleResultDto first = await service.SaveArticleAsync(UserId, Article(notes: "First"));
 
@@ -82,7 +77,7 @@ public class WatchlistServiceTests
     [Fact]
     public async Task Save_AfterRemoving_RestoresTheRemovedRow_InsteadOfAddingADuplicate()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         WatchlistService service = CreateService(db);
         SaveArticleResultDto first = await service.SaveArticleAsync(UserId, Article(title: "Old title"));
         await service.RemoveArticleAsync(UserId, first.Id);
@@ -103,7 +98,7 @@ public class WatchlistServiceTests
     [Fact]
     public async Task GetWatchlist_ReturnsOnlyTheAccountsArticles_NewestFirst_LeavingOutRemovedOnes()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         WatchlistService service = CreateService(db);
         await service.SaveArticleAsync(UserId, Article("https://example.test/a", "Older"));
         _clock.Advance(TimeSpan.FromMinutes(1));
@@ -121,7 +116,7 @@ public class WatchlistServiceTests
     [Fact]
     public async Task Remove_SoftDeletesTheAccountsOwnArticle()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         WatchlistService service = CreateService(db);
         SaveArticleResultDto saved = await service.SaveArticleAsync(UserId, Article());
 
@@ -137,7 +132,7 @@ public class WatchlistServiceTests
     [Fact]
     public async Task Remove_AnotherAccountsArticle_ReturnsFalse_AndLeavesItSaved()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         WatchlistService service = CreateService(db);
         SaveArticleResultDto theirs = await service.SaveArticleAsync(OtherUserId, Article());
 
@@ -150,7 +145,7 @@ public class WatchlistServiceTests
     [Fact]
     public async Task Remove_AnUnknownId_ReturnsFalse()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         Assert.False(await CreateService(db).RemoveArticleAsync(UserId, 404));
     }
@@ -158,7 +153,7 @@ public class WatchlistServiceTests
     [Fact]
     public async Task IsArticleSaved_MatchesOnlyTheAccountsOwnSavedUrl_AndNotAfterRemoval()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         WatchlistService service = CreateService(db);
         SaveArticleResultDto saved = await service.SaveArticleAsync(UserId, Article());
 

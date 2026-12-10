@@ -31,9 +31,6 @@ public class ResearchWorldServiceTests
         ]]
         """;
 
-    private static AppDbContext CreateContext(string name) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(name).Options);
-
     private static ResearchService CreateService(AppDbContext db, StubWorldBankHandler handler)
     {
         var secSettings = new SecEdgarSettings { UserAgent = "PersonalFinance tests contact@example.com", MaxRequestsPerSecond = 1000 };
@@ -99,7 +96,7 @@ public class ResearchWorldServiceTests
     [Fact]
     public async Task RefreshAsync_KeysEachCountryByItsIsoNumericCode_AndDropsAggregatesAndUnmappedCountries()
     {
-        await using AppDbContext db = CreateContext($"World_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"World_{Guid.NewGuid():N}");
 
         WorldSnapshotDto snapshot = await RefreshAndReadAsync(CreateService(db, CannedHandler()));
 
@@ -113,7 +110,7 @@ public class ResearchWorldServiceTests
     [Fact]
     public async Task RefreshAsync_LeavesAbsentValuesAbsent_NeverZero()
     {
-        await using AppDbContext db = CreateContext($"World_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"World_{Guid.NewGuid():N}");
 
         WorldSnapshotDto snapshot = await RefreshAndReadAsync(CreateService(db, CannedHandler()));
 
@@ -126,7 +123,7 @@ public class ResearchWorldServiceTests
     [Fact]
     public async Task RefreshAsync_ComputesPercentOfGdp_OnlyWhenGdpExists()
     {
-        await using AppDbContext db = CreateContext($"World_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"World_{Guid.NewGuid():N}");
 
         WorldSnapshotDto snapshot = await RefreshAndReadAsync(CreateService(db, CannedHandler()));
 
@@ -141,7 +138,7 @@ public class ResearchWorldServiceTests
     [Fact]
     public async Task RefreshAsync_ListsEachYearsCountries_LargestMarketCapFirst()
     {
-        await using AppDbContext db = CreateContext($"World_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"World_{Guid.NewGuid():N}");
 
         WorldSnapshotDto snapshot = await RefreshAndReadAsync(CreateService(db, CannedHandler()));
 
@@ -152,7 +149,7 @@ public class ResearchWorldServiceTests
     [Fact]
     public async Task RefreshAsync_AsksForEveryCountry_FromTheFirstYearToLastYear()
     {
-        await using AppDbContext db = CreateContext($"World_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"World_{Guid.NewGuid():N}");
         StubWorldBankHandler handler = CannedHandler();
 
         await RefreshAndReadAsync(CreateService(db, handler));
@@ -171,13 +168,13 @@ public class ResearchWorldServiceTests
     {
         string database = $"World_{Guid.NewGuid():N}";
         StubWorldBankHandler handler = CannedHandler();
-        await using (AppDbContext db = CreateContext(database))
+        await using (AppDbContext db = TestDb.CreateContext(database))
         {
             await RefreshAndReadAsync(CreateService(db, handler));
         }
 
         handler.Fail = true;
-        await using AppDbContext later = CreateContext(database);
+        await using AppDbContext later = TestDb.CreateContext(database);
         ResearchService service = CreateService(later, handler);
         ResearchRefreshSummary summary = await service.RefreshAsync();
 
@@ -189,7 +186,7 @@ public class ResearchWorldServiceTests
     [Fact]
     public async Task RefreshAsync_WhenTheWorldBankAnswersWithAnErrorMessage_StaysNeverLoaded()
     {
-        await using AppDbContext db = CreateContext($"World_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"World_{Guid.NewGuid():N}");
         StubWorldBankHandler handler = CannedHandler();
         // The WDI API answers a bad request with 200 and a one-element array holding the message.
         handler.Indicators["CM.MKT.LCAP.CD"] =

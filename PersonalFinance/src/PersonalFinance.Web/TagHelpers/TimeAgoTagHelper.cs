@@ -1,7 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Razor.TagHelpers;
 using Microsoft.Extensions.Localization;
-using PersonalFinance.Shared.Constants;
 using PersonalFinance.Web.Infrastructure.Localization;
 
 namespace PersonalFinance.Web.TagHelpers;
@@ -49,21 +48,15 @@ public class TimeAgoTagHelper : TagHelper
     }
 
     /// <summary>
-    /// Converts a UTC DateTime to a human-readable relative time string.
-    /// Used by both the TagHelper and views that need inline relative-time formatting. Without a
-    /// <paramref name="localizer"/> the text is English, as before localization.
+    /// Converts a UTC DateTime to relative-time text in the reader's language: "just now", minutes, hours or days
+    /// ago, and a plain date once it is a week old.
     /// </summary>
-    public static string TimeAgoText(DateTime dateTime, IStringLocalizer? localizer = null)
+    private static string TimeAgoText(DateTime dateTime, IStringLocalizer localizer)
     {
         // Ensure the comparison is in UTC
         DateTime utcNow = DateTime.UtcNow;
         DateTime input = dateTime.Kind == DateTimeKind.Utc ? dateTime : dateTime.ToUniversalTime();
         TimeSpan span = utcNow - input;
-
-        if (localizer is null)
-        {
-            return EnglishTimeAgo(input, span);
-        }
 
         if (span.TotalMinutes < 1)
             return localizer["Common.TimeAgo.JustNow"];
@@ -78,22 +71,5 @@ public class TimeAgoTagHelper : TagHelper
             return localizer.Named("Common.TimeAgo.Days", ("count", (int)span.TotalDays));
 
         return input.ToString(localizer["Common.TimeAgo.DateFormat"], CultureInfo.CurrentCulture);
-    }
-
-    private static string EnglishTimeAgo(DateTime input, TimeSpan span)
-    {
-        if (span.TotalMinutes < 1)
-            return "Just now";
-
-        if (span.TotalMinutes < 60)
-            return $"{(int)span.TotalMinutes}m ago";
-
-        if (span.TotalHours < 24)
-            return $"{(int)span.TotalHours}h ago";
-
-        if (span.TotalDays < 7)
-            return $"{(int)span.TotalDays}d ago";
-
-        return input.ToString("MMM dd, yyyy", AppCulture.Default);
     }
 }

@@ -926,7 +926,7 @@ flowchart LR
     reader -- "no" --> sr["SheetBudgetMonthReader"]
 ```
 
-Drawn from `IBudgetMonthReader.cs`, `BudgetDataProvider.cs`, `BudgetDataSourceService.cs` and
+Drawn from `IBudgetMonthReader.cs`, `IBudgetDataProvider.cs`, `BudgetDataProvider.cs`, `BudgetDataSourceService.cs` and
 `InfrastructureServiceExtensions.cs`. The provider never falls back to the other source. Removing a source
 (`GoogleSheetRemovalService`, `BudgetTrackerRemovalService`) soft-deletes its rows and calls `ForgetRemovedSourceAsync`.
 
@@ -1484,7 +1484,7 @@ flowchart LR
 Drawn from `Web/Infrastructure/Localization/`, `Shared/Helpers/MoneyFormatter.cs`, `Shared/Constants/SupportedCurrencies.cs`,
 `ApiService/Infrastructure/CurrencyConverter.cs`, `ReportingConversion.cs`, `ExchangeRateCache.cs`, `Shared/DTOs/Currency/ConversionDto.cs`,
 `Web/Views/Shared/_ConversionCaption.cshtml`, `Web/wwwroot/js/core/currency-selector.js`, `Web/Areas/Identity/Pages/Account/Manage/Currency.cshtml`,
-`Web/Services/UserPreferenceService.cs`, `AccountEmailService.cs`,
+`Web/Services/UserPreferenceService.cs`, `AccountEmailService.cs`, `IdentityEmailSender.cs`,
 `Web/TagHelpers/JsStringsTagHelper.cs`, `Web/Controllers/LanguageController.cs`, `Web/Views/Shared/_LanguageSwitcher.cshtml`, `Web/wwwroot/js/core/i18n.js`,
 `Web/tools/i18n-translate.js`, `Web/tools/i18n-report.js`, `ApiService/Infrastructure/ApiErrorException*.cs`,
 `ErrorArgs.cs`, `ResultMessage.cs`, `ValidationResultExtensions.cs`, `Web/Infrastructure/ApiErrorMessages.cs`, `ApiErrorArgFormat.cs` and the `lint-js` job of `.github/workflows/deploy-azure.yml`.

@@ -39,15 +39,11 @@ public class SheetBudgetMonthReader : IBudgetMonthReader
             .ThenBy(s => s.Id)
             .ToListAsync(ct);
 
-        if (snapshots.Count == 0)
-        {
-            return new List<BudgetMonthData>();
-        }
-
+        // A month synced from more than one spreadsheet has several snapshots: they are added up into one month.
         var result = new List<BudgetMonthData>();
         IOrderedEnumerable<IGrouping<int, SpreadsheetBudgetSnapshot>> grouped = snapshots.GroupBy(s => s.MonthNumber).OrderBy(g => g.Key);
 
-        foreach (IGrouping<int, SpreadsheetBudgetSnapshot>? group in grouped)
+        foreach (IGrouping<int, SpreadsheetBudgetSnapshot> group in grouped)
         {
             BudgetMonthData aggregated = await AggregateAsync(userId, year, group.Key, group.ToList(), ct);
             result.Add(aggregated);
@@ -85,7 +81,7 @@ public class SheetBudgetMonthReader : IBudgetMonthReader
             .ThenBy(s => s.Id)
             .Select(s => new { s.MonthNumber, s.MonthName, s.ActualIncome, s.ActualExpenses, s.CurrencyCode })
             .ToListAsync(ct);
-        ReportingConversion conversion = await ConversionAsync(userId,
+        ReportingConversion conversion = await _currencyConverter.PrepareForAccountAsync(userId,
             snapshots.Select(s => new MoneyAt(s.CurrencyCode, MonthStart(year, s.MonthNumber))), ct);
 
         return snapshots
@@ -125,7 +121,7 @@ public class SheetBudgetMonthReader : IBudgetMonthReader
         }
 
         List<SpreadsheetTransactionRecord> records = await query.ToListAsync(ct);
-        ReportingConversion conversion = await ConversionAsync(userId,
+        ReportingConversion conversion = await _currencyConverter.PrepareForAccountAsync(userId,
             records.Select(t => new MoneyAt(t.CurrencyCode, DateOnly.FromDateTime(t.Date))), ct);
 
         return records.Select(t => new BudgetTransactionData
@@ -153,13 +149,6 @@ public class SheetBudgetMonthReader : IBudgetMonthReader
             .ToListAsync(ct);
     }
 
-    /// <summary>A conversion into the Account's Reporting Currency, prepared for <paramref name="amounts"/>.</summary>
-    private async Task<ReportingConversion> ConversionAsync(string userId, IEnumerable<MoneyAt> amounts, CancellationToken ct)
-    {
-        string reportingCurrency = await _currencyConverter.GetReportingCurrencyAsync(userId, ct);
-        return await _currencyConverter.PrepareAsync(reportingCurrency, amounts, ct);
-    }
-
     /// <summary>The first day of a snapshot's month: the day its figures convert at (a month number outside 1-12 reads as January).</summary>
     private static DateOnly MonthStart(int year, int month) => new(year, Math.Clamp(month, 1, 12), 1);
 
@@ -168,7 +157,7 @@ public class SheetBudgetMonthReader : IBudgetMonthReader
     {
         // Each snapshot converts at the month's rate; a month synced from two spreadsheets in different currencies adds up.
         DateOnly monthStart = MonthStart(year, month);
-        ReportingConversion conversion = await ConversionAsync(userId,
+        ReportingConversion conversion = await _currencyConverter.PrepareForAccountAsync(userId,
             snapshots.Select(s => new MoneyAt(s.CurrencyCode, monthStart)), ct);
         decimal Money(SpreadsheetBudgetSnapshot snapshot, decimal amount) =>
             conversion.ConvertOrOriginal(amount, snapshot.CurrencyCode, monthStart);
@@ -258,7 +247,8 @@ public class SheetBudgetMonthReader : IBudgetMonthReader
         }
         catch
         {
-            // If JSON parsing fails, return empty list
+            // The column holds JSON written at sync time. If it cannot be read, the month is shown without its
+            // categories rather than failing the whole page. Every exception type is caught on purpose.
         }
 
         return categories;

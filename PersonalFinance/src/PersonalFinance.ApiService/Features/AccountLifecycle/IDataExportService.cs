@@ -1,4 +1,4 @@
-using PersonalFinance.Shared.DTOs.DataExport;
+using PersonalFinance.Shared.DTOs.AccountLifecycle;
 
 namespace PersonalFinance.ApiService.Features.AccountLifecycle;
 

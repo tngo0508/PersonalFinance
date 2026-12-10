@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [17.15.1] - 2026-12-09
+
+### Changed
+
+- **Readability pass, first slices**: comments and small clean-ups that make the start-up and the request path easier to follow, with no change in behaviour.
+  - `AppHost.cs`, `ServiceDefaults/Extensions.cs`, both `Program.cs` files, `UserIdForwardingHandler` and `XUserIdAuthenticationHandler` now explain the start-up order, the request pipeline and how an Account reaches ApiService.
+  - `IAdminService`, `AdminService`, `BrevoEmailSender` and `BrevoOptions` gained XML documentation.
+  - The five classes that used primary constructors (`ApiErrorException`, `ApiErrorExceptionFilter` and three private helper classes) use ordinary constructors, as the coding standard asks.
+  - One type per file: `IBudgetMonthReader.cs` and `ISpreadsheetAnalysisService.cs` are split so `IBudgetDataProvider`, the budget month data types and the analysis result types can be found by file name; `IdentityEmailSender` has its own file.
+  - One type per file in `PersonalFinance.Shared` too: the 39 files under `DTOs/` and `Contracts/` that held several types (`DataExportDtos.cs` had 27, `CommunityDto.cs` 22) are now 234 files named after their type. Property names and the JSON on the wire are unchanged.
+  - Three `Shared/DTOs` folders now carry their Feature's name, as ADR 0007 asks: `SpreadsheetAnalysis` became `Analysis`, and `AccountDeletion` and `DataExport` merged into `AccountLifecycle`. Only the namespaces changed (`PersonalFinance.Shared.DTOs.Analysis`, `PersonalFinance.Shared.DTOs.AccountLifecycle`).
+  - The last `#region` is gone, and the "failed but not cancelled" catch filters in `LearningController` and `CurrencyConverterController` are parenthesised like the other controllers'.
+  - Stale comments corrected: Budget Planner amounts are no longer described as dollars, and the category colour fallback is no longer called deterministic.
+  - Web controllers repeat themselves less: the "ApiService call failed and the browser is still there" test that `AdminController`, `LearningController`, `FeedbackController` and `CurrencyConverterController` wrote out 19 times is one documented helper, `ApiCallFailure.IsFailure`; the four Admin moderation actions share one `ModerateAsync` method; five controllers read the Reporting Currency through one `GetReportingCurrencyForAsync(User, ...)` call; and `BudgetTrackerController` builds its eight "invalid request" responses in one place. Pages, messages and status codes are unchanged; the log line for a failed Admin moderation action is now worded `Admin action failed: {Operation}`.
+  - `AppDbContext.OnModelCreating` shrank from 420 lines to a 45-line list of calls: each entity's configuration moved, unchanged and in the same order, into its own `Configure<Entity>` method, with the soft-delete filters in `ConfigureSoftDeleteFilters` and the Identity column lengths in `ConfigureIdentityKeyLengths`. The EF model, the relational model and the generated create script are byte-for-byte the same as before, so there is no migration.
+  - Two long services read top to bottom: `MonthlyBudgetService.SetPlannedAsync` and `SetActualOverrideAsync`, two 80-line near-copies, now share `SetLineAmountAsync` and differ only in the amount they set, and the six places that recover from two requests inserting the same row at once use one documented `StopTracking` helper; `DataExportService.ExportAsync` shrank from 290 lines to a 30-line list, with each section's query in its own named method, run in the same order as before.
+  - The hardest code to follow now explains itself: the three places that call a generic method by reflection (`AccountDeletionService`, `AccountPurgeService`) say why reflection is needed and who calls what, and the long LINQ pipelines in `JourneyService` (Review cards), `CommunityService` (Challenge views) and `SectorsSnapshotBuilder` carry numbered step comments. Two parameters that are accepted but never read (`endpoint` in the AI quota check, `forceRefresh` in the Drive sync) are documented as such.
+  - Client scripts follow one layout: `js/community.js` moved to `js/community/community.js`, `js/savingsgoals/` became `js/savings-goals/`, and `js/analysis/dashboard.js` became `js/analysis/analysis-charts.js` so it is no longer mistaken for the Dashboard page's scripts. `budget-tracker.js` gained a file header, named constants for the category kinds, and one `sendRequest` helper that its ten write requests now share; `networth.js`, `networth-breakdown.js`, `analysis-charts.js` and `data-source-toggle.js` gained headers; and the JavaScript section of `docs/CODING_STANDARDS.md` lists the real folders.
+  - The external sign-in page reads as its three steps: `ExternalLoginModel` has a summary of the flow, its two 100-line handlers hand off to `LinkExistingAccountAsync` and `FinishNewAccountAsync` instead of nesting five levels deep, and the claim block written three times is one `SyncClaim` method, with the Google claim names in `GoogleClaimTypes`. `SecEdgarClient` checks "not found" and the status in one `GetOrNullAsync` instead of eleven times, and the two budget month readers share one `PrepareForAccountAsync` conversion helper.
+  - Tests create their database in one place: `TestSupport/TestDb.CreateContext()` replaces the private `CreateContext()` method that 56 test classes each declared. A new test class needs no setup code of its own.
+
+### Removed
+
+- **Dead code**: `DatabasePathHelper` (left over from the SQLite era, no callers), four unused US-dollar formatters in `core/utils.js`, and the empty `core/site.js` template stub that every page loaded.
+- **More dead code**: view-model members no view or controller used (`SelectedScenario`, `StatusMessage` and `ErrorMessage` on the Net Worth model, with the two alert blocks that could never render; `Period`, `RemainingPercent`, `StatusMessage` and `ErrorMessage` on the Budget model; `IsLoading` on the News model), the English-only branch of `TimeAgoTagHelper` that never ran, `AppVersion.InformationalVersion`, and two Refit client methods nothing called (`IInvestmentScenariosApi.GetScenarioAsync`, `IWatchlistApi.CheckArticleSavedAsync` with its `CheckArticleSavedResponseDto`). The ApiService routes are untouched.
+
+### Fixed
+
+- **Lint warnings in `core/sidebar.js`**: `npm run lint` is clean again.
+- **Release Check on large pull requests**: the check lists a pull request's files through the paged files API, so a pull request of more than 300 files no longer fails it before the version is even read.
+
 ## [17.15.0] - 2026-11-03
 
 ### Added

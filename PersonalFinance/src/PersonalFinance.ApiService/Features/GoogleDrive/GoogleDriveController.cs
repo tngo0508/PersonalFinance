@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PersonalFinance.ApiService.Infrastructure;
 using PersonalFinance.Shared.Constants;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.DTOs.GoogleDrive;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
 using PersonalFinance.Shared.Helpers;
 
 namespace PersonalFinance.ApiService.Features.GoogleDrive;

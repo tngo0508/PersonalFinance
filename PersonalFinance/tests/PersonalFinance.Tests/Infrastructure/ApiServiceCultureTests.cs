@@ -45,14 +45,6 @@ public sealed class ApiServiceCultureTests : IDisposable
         CultureInfo.CurrentUICulture = _originalUiCulture;
     }
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"ApiCulture_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     /// <summary>Simulates the chiseled container: no locale configured, so .NET runs in the invariant culture.</summary>
     private static void StartInInvariantCulture()
     {
@@ -81,7 +73,7 @@ public sealed class ApiServiceCultureTests : IDisposable
     public async Task DashboardRecentActivity_InInvariantCulture_StillShowsDollarAmounts()
     {
         StartInInvariantCulture();
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.Add(NewGoal());
         await db.SaveChangesAsync();
 
@@ -96,7 +88,7 @@ public sealed class ApiServiceCultureTests : IDisposable
     {
         StartInInvariantCulture();
         AppCulture.ApplyDefault();
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SavingsGoals.Add(NewGoal());
         await db.SaveChangesAsync();
 
@@ -111,7 +103,7 @@ public sealed class ApiServiceCultureTests : IDisposable
     {
         StartInInvariantCulture();
         AppCulture.ApplyDefault();
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetTransactionRecords.Add(new SpreadsheetTransactionRecord
         {
             UserId = UserId,
@@ -137,7 +129,7 @@ public sealed class ApiServiceCultureTests : IDisposable
     {
         StartInInvariantCulture();
         AppCulture.ApplyDefault();
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var goal = new SavingsGoal { UserId = UserId, Name = "Vacation", TargetAmount = 1_000m, CurrentAmount = 0m };
         db.SavingsGoals.Add(goal);
         await db.SaveChangesAsync();
@@ -179,7 +171,7 @@ public sealed class ApiServiceCultureTests : IDisposable
     public async Task SaveBudget_WithoutPeriod_StoresInvariantYearMonthKeyUnderAnyCulture(string cultureName)
     {
         StartInCulture(cultureName);
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new BudgetService(db, NullLogger<BudgetService>.Instance, new CapturingNotificationService(),
             TestBudgetDataProviderFactory.Create(db));
 
@@ -201,7 +193,7 @@ public sealed class ApiServiceCultureTests : IDisposable
     public async Task SaveBudget_WithPeriodKey_ParsesYearAndMonthUnderAnyCulture(string cultureName)
     {
         StartInCulture(cultureName);
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.SpreadsheetBudgetSnapshots.Add(new SpreadsheetBudgetSnapshot
         {
             UserId = UserId,
@@ -234,7 +226,7 @@ public sealed class ApiServiceCultureTests : IDisposable
     public async Task AiAssistantTools_UnderGermanCulture_ReportFiguresInAppCulture()
     {
         StartInCulture("de-DE");
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.NetWorthParameters.Add(new NetWorthParameters
         {
             UserId = UserId,

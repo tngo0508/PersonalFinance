@@ -94,7 +94,6 @@ public class NewsWebControllerTests
         Assert.Equal("Investing", model.SelectedCategory);
         Assert.Equal("BBC Business", model.SelectedSource);
         Assert.Equal("rates", model.SearchQuery);
-        Assert.False(model.IsLoading);
         Assert.Equal(Now.UtcDateTime, model.LastRefreshed);
         Assert.Null(model.ErrorMessage);
         Assert.Same(query, Assert.Single(api.Queries));
@@ -112,7 +111,6 @@ public class NewsWebControllerTests
         Assert.Equal("BBC Business", Assert.Single(model.Sources).Name);
         Assert.Equal(["Investing", "General"], model.Topics);
         Assert.Equal("too long", model.SearchQuery);
-        Assert.False(model.IsLoading);
         Assert.Single(api.Queries);
     }
 
@@ -124,7 +122,6 @@ public class NewsWebControllerTests
         NewsViewModel model = ViewModelOf(await CreateController(api).Index(new NewsQueryDto()));
 
         Assert.Empty(model.Articles);
-        Assert.False(model.IsLoading);
         Assert.NotNull(model.ErrorMessage);
         Assert.DoesNotContain("secret", model.ErrorMessage);
     }

@@ -1,4 +1,3 @@
-using PersonalFinance.Tests.TestSupport;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using PersonalFinance.ApiService.Features.BudgetTracker;
@@ -9,6 +8,7 @@ using PersonalFinance.Shared.Constants;
 using PersonalFinance.Shared.Contracts;
 using PersonalFinance.Shared.DTOs.BudgetTracker;
 using PersonalFinance.Shared.Enums;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.BudgetTracker;
 
@@ -20,18 +20,10 @@ public class BudgetCategoryTests
     private const string UserId = "user-categories";
     private const string OtherUserId = "other-user";
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"BudgetCategories_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     [Fact]
     public async Task EnsureDefaultCategories_IsIdempotent_AndCreatesAllExpectedDefaults()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
 
         // Run once
@@ -54,7 +46,7 @@ public class BudgetCategoryTests
     [Fact]
     public async Task CreateCategory_RejectsDuplicateName_CaseInsensitivelyWithinKind()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -88,7 +80,7 @@ public class BudgetCategoryTests
     [Fact]
     public async Task UpdateCategory_AllowsRenameAndReorder()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -117,7 +109,7 @@ public class BudgetCategoryTests
     [Fact]
     public async Task UpdateCategory_RejectsDuplicateName()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -141,7 +133,7 @@ public class BudgetCategoryTests
     [Fact]
     public async Task UpdateCategory_ArchivedOrNotFound_IsRejectedAsNotFound()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -176,7 +168,7 @@ public class BudgetCategoryTests
     [Fact]
     public async Task DeleteCategory_SoftDeletesCategory_HidingItFromActiveList()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -211,7 +203,7 @@ public class BudgetCategoryTests
     [Fact]
     public async Task Category_OwnershipIsolation_PreventsCrossUserMutation()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
         await service.EnsureDefaultCategoriesAsync(OtherUserId);
@@ -250,7 +242,7 @@ public class BudgetCategoryTests
     [Fact]
     public async Task CreateCategory_Duplicate_IsRejectedWithTheDuplicateKeyAnd409()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         await service.EnsureDefaultCategoriesAsync(UserId);
 
@@ -273,7 +265,7 @@ public class BudgetCategoryTests
     [Fact]
     public async Task UpdateCategory_KindChange_IsRejectedWithTheImmutableKindKey()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
         BudgetCategoryDto created = await service.CreateCategoryAsync(UserId, new SaveCategoryRequest
         {
@@ -298,7 +290,7 @@ public class BudgetCategoryTests
     [Fact]
     public async Task DeleteCategory_Unknown_IsRejectedWithTheNotFoundKeyAnd404()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var service = new MonthlyBudgetService(db, TestCurrencyConverter.Create(db));
 
         ApiErrorException ex = await Assert.ThrowsAsync<ApiErrorException>(() =>

@@ -25,16 +25,13 @@ public class JourneyServiceTests
     private static readonly DateTimeOffset Finish = new(2026, 11, 1, 22, 30, 0, TimeSpan.Zero);
     private static readonly DateTime NextSaigonMidnight = new(2026, 11, 2, 17, 0, 0, DateTimeKind.Utc);
 
-    private static AppDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase($"Journey_{Guid.NewGuid():N}").Options);
-
     private static JourneyService Service(AppDbContext db, FixedTimeProvider clock) =>
         new(db, LearningContent.Load(LearningContentFolders.Fixture), clock);
 
     [Fact]
     public async Task GetState_NewAccount_HasDayOneOpen_AndTheRestLockedWithoutADate()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         JourneyStateDto state = await Service(db, new FixedTimeProvider(Finish)).GetStateAsync(UserId, "en");
 
@@ -50,7 +47,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task Finish_OpenLesson_DatesTheNextLessonAtTheNextLocalMidnight()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(Finish);
 
         JourneyStateDto? state = await Service(db, clock)
@@ -70,7 +67,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task GetState_OnceTheLocalMidnightPasses_OpensTheNextLesson_AndNothingElse()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(Finish);
         JourneyService service = Service(db, clock);
         await service.FinishLessonAsync(UserId, "build-a-cushion", new FinishLessonRequest { TimeZone = Saigon }, "en");
@@ -87,7 +84,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task GetState_AfterDaysAway_FindsTheNextLessonSimplyOpen()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(Finish);
         JourneyService service = Service(db, clock);
         await service.FinishLessonAsync(UserId, "build-a-cushion", new FinishLessonRequest { TimeZone = Saigon }, "en");
@@ -104,7 +101,7 @@ public class JourneyServiceTests
     {
         // New York leaves daylight time on 1 November 2026 at 02:00: a finish at 01:30 EDT (05:30 UTC) is followed by
         // midnight on 2 November in standard time, 05:00 UTC, so a naive "24 hours later" would open it late.
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(new DateTimeOffset(2026, 11, 1, 5, 30, 0, TimeSpan.Zero));
         JourneyService service = Service(db, clock);
 
@@ -119,7 +116,7 @@ public class JourneyServiceTests
     [InlineData("Mars/Olympus_Mons")]
     public async Task Finish_WithoutAKnownZone_FallsBackToUtc(string? timeZone)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(Finish);
 
         JourneyStateDto? state = await Service(db, clock)
@@ -132,7 +129,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task Finish_LockedLesson_IsRefusedWithTheLockedKey()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         JourneyService service = Service(db, new FixedTimeProvider(Finish));
 
         ApiErrorException error = await Assert.ThrowsAsync<ApiErrorException>(() =>
@@ -145,7 +142,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task Finish_UnknownLesson_IsNull()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         Assert.Null(await Service(db, new FixedTimeProvider(Finish))
             .FinishLessonAsync(UserId, "own-a-piece", new FinishLessonRequest(), "en"));
@@ -154,7 +151,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task Finish_FinishedLessonAgain_KeepsTheFirstFinish()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(Finish);
         JourneyService service = Service(db, clock);
         await service.FinishLessonAsync(UserId, "build-a-cushion", new FinishLessonRequest { TimeZone = Saigon }, "en");
@@ -171,7 +168,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task Finish_EveryLesson_EndsTheJourney()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(Finish);
         JourneyService service = Service(db, clock);
         await service.FinishLessonAsync(UserId, "build-a-cushion", new FinishLessonRequest { TimeZone = Saigon }, "en");
@@ -187,7 +184,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task GetState_SoftDeletedCompletion_DoesNotCount()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.LessonCompletions.Add(new LessonCompletion
         { UserId = UserId, LessonSlug = "build-a-cushion", FinishedAt = Finish.UtcDateTime, TimeZoneId = Saigon, IsDeleted = true });
         await db.SaveChangesAsync();
@@ -201,7 +198,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task GetState_NeverShowsAnotherAccountsProgress()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.LessonCompletions.Add(new LessonCompletion
         { UserId = "someone-else", LessonSlug = "build-a-cushion", FinishedAt = Finish.UtcDateTime, TimeZoneId = Saigon });
         await db.SaveChangesAsync();
@@ -214,7 +211,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task GetState_InVietnamese_NamesTheLessonsAndKeepsakesInVietnamese_FallingBackToEnglish()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         JourneyStateDto state = await Service(db, new FixedTimeProvider(Finish)).GetStateAsync(UserId, "vi");
 
@@ -225,7 +222,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task GetReview_OnDayOne_HasNoCards()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         Assert.Empty((await Service(db, new FixedTimeProvider(Finish)).GetReviewAsync(UserId, "en")).Cards);
     }
@@ -233,7 +230,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task GetReview_AfterDayOne_DrawsThatLessonsTerms_InTeachingOrder()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(Finish);
         JourneyService service = Service(db, clock);
         await service.FinishLessonAsync(UserId, "build-a-cushion", new FinishLessonRequest { TimeZone = Saigon }, "en");
@@ -251,7 +248,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task GetReview_PutsNotYetCardsFirst_AndRetiresACardAfterTwoKnewItInARow()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(Finish);
         JourneyService service = Service(db, clock);
         await service.FinishLessonAsync(UserId, "build-a-cushion", new FinishLessonRequest { TimeZone = Saigon }, "en");
@@ -274,7 +271,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task MarkReviewCard_NotYetAfterKnewIt_ResetsTheStreak()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(Finish);
         JourneyService service = Service(db, clock);
         await service.FinishLessonAsync(UserId, "build-a-cushion", new FinishLessonRequest { TimeZone = Saigon }, "en");
@@ -289,7 +286,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task MarkReviewCard_TermNotTaughtYet_IsRefused()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         JourneyService service = Service(db, new FixedTimeProvider(Finish));
         await service.FinishLessonAsync(UserId, "build-a-cushion", new FinishLessonRequest { TimeZone = Saigon }, "en");
 
@@ -301,7 +298,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task GetReview_OnceTheJourneyHasEnded_HasNoCards()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var clock = new FixedTimeProvider(Finish);
         JourneyService service = Service(db, clock);
         await service.FinishLessonAsync(UserId, "build-a-cushion", new FinishLessonRequest { TimeZone = Saigon }, "en");
@@ -314,7 +311,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task SetShowOnDashboard_CreatesThePreferenceRow_WithoutChoosingALanguage()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         JourneyService service = Service(db, new FixedTimeProvider(Finish));
 
         await service.SetShowOnDashboardAsync(UserId, false);
@@ -331,7 +328,7 @@ public class JourneyServiceTests
     [Fact]
     public async Task SetShowOnDashboard_KeepsTheLanguageOfAnExistingRow()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.UserPreferences.Add(new UserPreference { UserId = UserId, Language = "vi" });
         await db.SaveChangesAsync();
 

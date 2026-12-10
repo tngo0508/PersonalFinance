@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PersonalFinance.Shared.Constants;
@@ -45,10 +44,8 @@ public class InvestmentCalculatorController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken = default)
     {
-        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        string currency = SupportedCurrencies.CodeOrDefault(userId is null
-            ? SupportedCurrencies.DefaultCode
-            : await _preferences.GetReportingCurrencyAsync(userId, cancellationToken));
+        string currency = SupportedCurrencies.CodeOrDefault(
+            await _preferences.GetReportingCurrencyForAsync(User, cancellationToken));
 
         // The two reads are independent: run them together, each failing on its own.
         Task<GoalsLoad> goalsTask = LoadSavingsGoalsAsync(currency, cancellationToken);

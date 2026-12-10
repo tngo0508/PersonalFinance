@@ -27,6 +27,17 @@ using PersonalFinance.Shared.Constants;
 using Scalar.AspNetCore;
 using Serilog;
 
+// ApiService: the REST API behind Web. It owns the business logic and all feature data. Only Web calls it.
+// This file is the whole start-up, top to bottom: register services, build the app, order the request pipeline, run.
+//
+// A request's path through this app:
+//   1. Infrastructure/XUserIdAuthenticationHandler.cs turns Web's X-User-Id and X-Internal-Key headers into User.
+//   2. [Authorize] on the controller rejects a request with no authenticated Account (401) or the wrong Policy (403).
+//   3. The controller in Features/<Feature>/ binds the request, runs its Validator and calls one Service.
+//   4. The Service applies the business rules and reads or writes through AppDbContext (EF Core).
+//   5. The result goes back as JSON; a rejection goes back as ProblemDetails (Infrastructure/ApiErrorExceptionFilter.cs).
+// The same flow is drawn in docs/ARCHITECTURE.md ("Request flow").
+
 // Console logging until the host is built, so startup and DI failures are captured.
 Log.Logger = LoggingExtensions.CreateBootstrapLogger();
 
@@ -107,8 +118,9 @@ try
     WebApplication app = builder.Build();
     applicationStopping = app.Lifetime.ApplicationStopping;
 
-    app.UseExceptionHandler();
-    app.UseSerilogRequestLogging();
+    // The request pipeline. Each request passes through these in the order written, so the order matters.
+    app.UseExceptionHandler(); // first, so an unhandled exception anywhere below becomes ProblemDetails, not a stack trace
+    app.UseSerilogRequestLogging(); // one log line per request, with status code and duration
 
     // Anonymous infrastructure endpoints: /health, /alive and the version banner at /.
     app.MapDefaultEndpoints();
@@ -137,9 +149,9 @@ try
     }
 
     app.UseHttpsRedirection();
-    app.UseAuthentication();
-    app.UseAuthorization();
-    app.MapControllers();
+    app.UseAuthentication(); // runs XUserIdAuthenticationHandler, which fills HttpContext.User
+    app.UseAuthorization(); // then applies [Authorize] and Policies to the matched endpoint
+    app.MapControllers(); // attribute-routed controllers in Features/<Feature>/
 
     // The daily Purge job runs this image with --purge-only (ADR 0005): migrate, purge, exit.
     if (AccountPurgeJob.IsRequested(args))

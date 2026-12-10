@@ -313,6 +313,11 @@ Keep controllers thin and consistent with the application's existing conventions
 - **Call Refit APIs directly** — The Web layer does NOT use CQRS. Controllers call Refit API clients (e.g., `INetWorthApi`) to communicate with the ApiService.
 - Keep Web controllers thin — they handle HTTP concerns, call APIs, prepare view models, and return views.
 - Never inject ApiService services directly into Web controllers.
+- A view action that handles a failed ApiService call itself catches it with
+  `catch (Exception ex) when (ApiCallFailure.IsFailure(ex, cancellationToken))` (`Web/Infrastructure/ApiCallFailure.cs`):
+  true for an error status, an unreachable ApiService or a timeout, and false once the browser has gone away.
+- Read the signed-in Account's Reporting Currency with `_preferences.GetReportingCurrencyForAsync(User, cancellationToken)`
+  (`Web/Services/UserPreferenceExtensions.cs`), not by reading the id claim in the controller.
 
 #### Input Validation
 
@@ -837,7 +842,7 @@ element.innerHTML = userInput;
 
 ### Global Libraries
 The following libraries are available as global variables (declared in ESLint globals):
-- **jQuery** (`$`, `jQuery`) — DOM manipulation and AJAX
+- **jQuery** (`$`, `jQuery`) — used by the Google Drive page only (DataTables is a jQuery plugin); new code uses the plain DOM and `fetch`
 - **Chart.js** (`Chart`) — Chart rendering
 - **DataTables** (`DataTable`) — Table enhancement
 - **Bootstrap** (`bootstrap`) — UI components
@@ -845,13 +850,28 @@ The following libraries are available as global variables (declared in ESLint gl
 ### File Organization
 Organize JavaScript files by feature under `wwwroot/js/`:
 
+Every feature has its own folder, named in kebab-case; no script sits at the `js/` root. Start each file with a
+header comment that names the page (view) it serves.
+
 ```
 wwwroot/js/
-├── core/          # Core utilities and site-wide scripts
-├── networth/      # Net worth feature modules
-├── google-drive/  # Google Drive integration
-├── news/          # News feature
-└── community.js   # Community feature
+├── core/                   # Loaded by _Layout on every page: utils, i18n, theme, sidebar, search, notifications
+├── analysis/               # Analysis page: analysis-charts.js, money-flow.js
+├── budget/                 # Budget page
+├── budget-tracker/         # Budget Tracker page
+├── community/              # Community (Guild Hall) page
+├── currency-converter/     # Currency Converter page
+├── dashboard/              # Dashboard page, one file per section
+├── financial-universe/     # Financial Universe page
+├── google-drive/           # Google Drive pages
+├── investment-calculator/  # Investment Calculator page
+├── landing/                # Landing Page (Views/Home/Index.cshtml)
+├── learning/               # Journey (the Atelier) pages
+├── money-priorities/       # Money Priorities page
+├── networth/               # Net Worth page, eight modules sharing window.NW
+├── news/                   # Finance News page
+├── research/               # Research page, one file per tab
+└── savings-goals/          # Savings Goals page
 ```
 
 ### References

@@ -5,6 +5,7 @@ using PersonalFinance.Data;
 using PersonalFinance.Data.Entities;
 using PersonalFinance.Shared.DTOs.Dashboard;
 using PersonalFinance.Shared.DTOs.NetWorth;
+using PersonalFinance.Tests.TestSupport;
 
 namespace PersonalFinance.Tests.Dashboard;
 
@@ -15,14 +16,6 @@ namespace PersonalFinance.Tests.Dashboard;
 public class DashboardProjectionTests
 {
     private const string UserId = "dashboard-user";
-
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"DashboardProjection_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
 
     private static async Task<NetWorthSummaryDto?> GetNetWorthAsync(AppDbContext db, NetWorthParameters row)
     {
@@ -68,7 +61,7 @@ public class DashboardProjectionTests
     [Fact]
     public async Task ProjectionPoints_MatchTheNetWorthPageProjectionForTheSameParameters()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         NetWorthParameters parameters = Parameters();
         NetWorthProjectionDto expected = NetWorthPageProjection(parameters);
 
@@ -90,7 +83,7 @@ public class DashboardProjectionTests
     [Fact]
     public async Task ProjectionPoints_RunFromTodayAtCurrentAgeThroughRetirementAge()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(balance: 100_000m, currentAge: 35, retirementAge: 60));
 
@@ -108,7 +101,7 @@ public class DashboardProjectionTests
     [Fact]
     public async Task ProjectionPoints_FirstYear_AppliesSavingsAndReturn()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(balance: 100_000m, savings: 20_000m, baseRoi: 7m,
             conservativeRoi: 4m, aggressiveRoi: 10m, aggressiveSavings: 30_000m));
@@ -125,7 +118,7 @@ public class DashboardProjectionTests
     public async Task ProjectionPoints_WhenRetirementAgeIsAtOrBelowCurrentAge_AreEmpty(int currentAge,
         int retirementAge)
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(currentAge: currentAge, retirementAge: retirementAge));
 
@@ -137,7 +130,7 @@ public class DashboardProjectionTests
     [Fact]
     public async Task FiReachedAge_IsTheFirstAgeWhereBaseReachesTheFiTarget()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         NetWorthParameters parameters = Parameters(spending: 40_000m);
         int expected = NetWorthPageProjection(parameters).Base.Years
             .First(y => y.EndingBalance >= 1_000_000m).Age;
@@ -151,7 +144,7 @@ public class DashboardProjectionTests
     [Fact]
     public async Task FiReachedAge_ZeroReturnAndExactTarget_ReachesOnTheBoundary()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         // FI Target 1,000,000; 0% return; 100,000 today at 35 + 100,000/yr → nine years of saving, exactly 1,000,000 at 44.
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(balance: 100_000m, savings: 100_000m, spending: 40_000m,
@@ -164,7 +157,7 @@ public class DashboardProjectionTests
     [Fact]
     public async Task FiReachedAge_WhenAlreadyAboveTarget_IsCurrentAge()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(balance: 2_000_000m, spending: 40_000m));
 
@@ -175,7 +168,7 @@ public class DashboardProjectionTests
     [Fact]
     public async Task FiReachedAge_WhenBaseNeverReachesTheTargetBeforeRetirement_IsNull()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(balance: 0m, savings: 1_000m, spending: 200_000m,
             retirementAge: 40, baseRoi: 0m));
@@ -188,7 +181,7 @@ public class DashboardProjectionTests
     [Fact]
     public async Task FiReachedAge_WhenFiTargetIsZero_IsNull()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
 
         NetWorthSummaryDto? netWorth = await GetNetWorthAsync(db, Parameters(spending: 0m));
 

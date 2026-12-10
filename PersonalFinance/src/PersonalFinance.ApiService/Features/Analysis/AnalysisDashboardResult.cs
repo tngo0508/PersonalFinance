@@ -1,7 +1,7 @@
 using PersonalFinance.ApiService.Infrastructure;
+using PersonalFinance.Shared.DTOs.Analysis;
 using PersonalFinance.Shared.DTOs.BudgetTracker;
 using PersonalFinance.Shared.DTOs.Currency;
-using PersonalFinance.Shared.DTOs.SpreadsheetAnalysis;
 using PersonalFinance.Shared.Enums;
 
 namespace PersonalFinance.ApiService.Features.Analysis;

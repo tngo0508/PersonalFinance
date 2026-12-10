@@ -1,5 +1,4 @@
 using System.Net;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using PersonalFinance.Shared.Constants;
@@ -49,10 +48,7 @@ public class MoneyPrioritiesController : Controller
         };
         try
         {
-            string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            model.CurrencyCode = userId is null
-                ? SupportedCurrencies.DefaultCode
-                : await _preferences.GetReportingCurrencyAsync(userId, cancellationToken);
+            model.CurrencyCode = await _preferences.GetReportingCurrencyForAsync(User, cancellationToken);
             PriorityTreeDiagramDto tree = await _moneyPrioritiesApi.GetTreeAsync(cancellationToken);
             model.WholeTreeDiagram = MoneyPrioritiesText.WholeTreeDiagram(_localizer, tree.Tree, PriorityDiagramPalette.Light);
             model.WholeTreeDiagramDark = MoneyPrioritiesText.WholeTreeDiagram(_localizer, tree.Tree, PriorityDiagramPalette.Dark);

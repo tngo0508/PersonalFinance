@@ -14,9 +14,6 @@ public class ResearchStatusTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 23, 12, 0, 0, TimeSpan.Zero);
 
-    private static AppDbContext CreateContext(string name) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(name).Options);
-
     private static ResearchService CreateService(AppDbContext db) =>
         new(new ResearchSnapshotStore(db, new FixedTimeProvider(Now)), [], new ResearchSettings(),
             NullLogger<ResearchService>.Instance);
@@ -24,7 +21,7 @@ public class ResearchStatusTests
     [Fact]
     public async Task GetStatusAsync_ListsEachStoredDataset_OrderedByName_WithItsSourceAsOfAndBuiltAt()
     {
-        await using AppDbContext db = CreateContext($"ResearchStatus_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"ResearchStatus_{Guid.NewGuid():N}");
         var store = new ResearchSnapshotStore(db, new FixedTimeProvider(Now));
         await store.StoreAsync(ResearchDatasets.World, "2024", "2024", new DateOnly(2026, 10, 8), new List<int> { 1 },
             CancellationToken.None);
@@ -45,7 +42,7 @@ public class ResearchStatusTests
     [Fact]
     public async Task GetStatusAsync_WithNoSnapshots_ReturnsAnEmptyList()
     {
-        await using AppDbContext db = CreateContext($"ResearchStatus_{Guid.NewGuid():N}");
+        await using AppDbContext db = TestDb.CreateContext($"ResearchStatus_{Guid.NewGuid():N}");
 
         ResearchStatusDto status = await CreateService(db).GetStatusAsync();
 

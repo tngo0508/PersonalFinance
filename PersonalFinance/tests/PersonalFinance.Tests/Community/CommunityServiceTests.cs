@@ -27,14 +27,6 @@ public partial class CommunityServiceTests
 {
     private const string UserId = "community-user";
 
-    private static AppDbContext CreateContext()
-    {
-        DbContextOptions<AppDbContext> options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase($"Community_{Guid.NewGuid():N}")
-            .Options;
-        return new AppDbContext(options);
-    }
-
     private static CommunityService CreateService(AppDbContext db) =>
         new(db, TimeProvider.System, NullLogger<CommunityService>.Instance);
 
@@ -50,7 +42,7 @@ public partial class CommunityServiceTests
     [Fact]
     public async Task GetCommunity_CreatesThePseudonymOnTheFirstVisit_AndKeepsItAfter()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
 
         CommunityResponseDto first = await service.GetCommunityAsync(UserId);
@@ -66,7 +58,7 @@ public partial class CommunityServiceTests
     [Fact]
     public async Task RerollPseudonym_ChangesTheName_AndEveryPastPostShowsIt()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         CommunityService service = CreateService(db);
         CommunityStrategyDto strategy = await service.SubmitStrategyAsync(UserId, ValidStrategy());
         await service.ReviewStrategyAsync(strategy.Id, CommunityStrategyStatus.Approved);
@@ -94,7 +86,7 @@ public partial class CommunityServiceTests
     [Fact]
     public async Task Pseudonym_IsNeverOneAnotherAccountHolds_NorOneReservedByAnAccountInItsGracePeriod()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         List<string> all = PseudonymGenerator.AllNames().ToList();
         string free = all[0];
         var reserved = new CommunityPseudonym { UserId = "leaving", Name = all[1] };
@@ -112,7 +104,7 @@ public partial class CommunityServiceTests
     [Fact]
     public async Task GetCommunity_ShowsAFormerMembersPosts_WithoutAPseudonym()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var strategy = new CommunityStrategy
         {
             UserId = DeletedAccount.UserId,
@@ -134,7 +126,7 @@ public partial class CommunityServiceTests
     [Fact]
     public async Task GetCommunity_GivesEachPollItsThread_OldestFirst_AsTheViewerSeesIt()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         db.CommunityPolls.Add(new CommunityPoll { PollCode = "habits", Question = "Which habit stuck?", Category = "Goals" });
         await db.SaveChangesAsync();
         CommunityService service = CreateService(db);
@@ -225,7 +217,7 @@ public partial class CommunityServiceTests
     [Fact]
     public async Task GetCommunity_ReportsTheViewersVote_AndWholeShares_WithoutCounts()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var poll = new CommunityPoll { PollCode = "save-rate", Question = "How much do you save?", Category = "Saving" };
         var low = new CommunityPollOption { Text = "Under 10%", Order = 1 };
         var high = new CommunityPollOption { Text = "10% or more", Order = 2 };
@@ -255,7 +247,7 @@ public partial class CommunityServiceTests
     [Fact]
     public async Task VoteAsync_WithUnknownPoll_ThrowsPollNotFound()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var request = new CommunityVoteRequestDto { PollCode = "no-such-poll", OptionId = 1 };
 
         ApiErrorException ex = await Assert.ThrowsAsync<ApiErrorException>(
@@ -268,7 +260,7 @@ public partial class CommunityServiceTests
     [Fact]
     public async Task AddCommentAsync_WithLongText_ThrowsCommentTooLong_WithMaxArg()
     {
-        await using AppDbContext db = CreateContext();
+        await using AppDbContext db = TestDb.CreateContext();
         var request = new CommunityCommentRequestDto { Text = new string('a', 2001) };
 
         ApiErrorException ex = await Assert.ThrowsAsync<ApiErrorException>(
