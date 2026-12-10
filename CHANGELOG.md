@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Lint warnings in `core/sidebar.js`**: `npm run lint` is clean again.
+- **Release Check on large pull requests**: the check lists a pull request's files through the paged files API, so a pull request of more than 300 files no longer fails it before the version is even read.
 
 ## [17.15.0] - 2026-11-03
 
